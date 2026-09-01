@@ -1,0 +1,13 @@
+{
+  "name": "dia-brain",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Dia — Zuli's AI beauty advisor. Minimal starter backend (free Gemini).",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "openai": "^4.56.0"
+  }
+}
