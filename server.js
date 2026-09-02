@@ -11,22 +11,24 @@ const SYSTEM = fs.readFileSync("./dia_prompt.txt", "utf8")
 
 // ---------- Provider config (the only lines you change to "shift" later) ----------
 const client = new OpenAI({
-  apiKey: process.env.AI_API_KEY, // your FREE key from aistudio.google.com
+  apiKey: process.env.AI_API_KEY, // your FREE key (Groq: console.groq.com/keys)
   baseURL:
     process.env.AI_BASE_URL ||
-    "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "https://api.groq.com/openai/v1",
   timeout: 30000, // fail fast instead of hanging forever
   maxRetries: 1,
 })
-// Try the configured model first, then fall back to widely-available ones if it 404s.
+// Use the model from AI_MODEL. Optional same-provider fallbacks via AI_MODEL_FALLBACK
+// (comma-separated). No cross-provider hardcoding, so a real error is never masked.
+const MODEL = process.env.AI_MODEL || "llama-3.3-70b-versatile"
 const MODEL_CANDIDATES = [...new Set([
-  process.env.AI_MODEL,
-  "gemini-2.0-flash",
-  "gemini-1.5-flash",
-  "gemini-2.5-flash",
-].filter(Boolean))]
+  MODEL,
+  ...String(process.env.AI_MODEL_FALLBACK || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+])]
 let ACTIVE_MODEL = MODEL_CANDIDATES[0]
-const MODEL = ACTIVE_MODEL // configured default (for /health display)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -59,8 +61,10 @@ async function createCompletion(messages) {
   }
   throw lastErr
 }
-// Groq backup:  AI_BASE_URL=https://api.groq.com/openai/v1  AI_MODEL=llama-3.3-70b-versatile
-// OpenAI later: AI_BASE_URL=https://api.openai.com/v1        AI_MODEL=gpt-4o-mini
+// Current: Groq (fast + free).  AI_BASE_URL=https://api.groq.com/openai/v1  AI_MODEL=llama-3.3-70b-versatile
+// Gemini:  AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/  AI_MODEL=gemini-flash-latest
+// OpenAI:  AI_BASE_URL=https://api.openai.com/v1  AI_MODEL=gpt-4o-mini
+// Optional same-provider backups: AI_MODEL_FALLBACK=llama-3.1-8b-instant
 // --------------------------------------------------------------------------------
 
 // ---------- Real Zuli product search (grounding) ----------
