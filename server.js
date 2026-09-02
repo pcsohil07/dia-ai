@@ -18,7 +18,47 @@ const client = new OpenAI({
   timeout: 30000, // fail fast instead of hanging forever
   maxRetries: 1,
 })
-const MODEL = process.env.AI_MODEL || "gemini-2.5-flash"
+// Try the configured model first, then fall back to widely-available ones if it 404s.
+const MODEL_CANDIDATES = [...new Set([
+  process.env.AI_MODEL,
+  "gemini-2.0-flash",
+  "gemini-1.5-flash",
+  "gemini-2.5-flash",
+].filter(Boolean))]
+let ACTIVE_MODEL = MODEL_CANDIDATES[0]
+const MODEL = ACTIVE_MODEL // configured default (for /health display)
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// Runs a chat completion. Retries transient overloads (429/500/503) with backoff,
+// and auto-falls back to the next model if one is missing (404/400).
+async function createCompletion(messages) {
+  let lastErr
+  for (const model of MODEL_CANDIDATES) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const r = await client.chat.completions.create({ model, messages, tools, temperature: 0.7 })
+        if (ACTIVE_MODEL !== model) console.log(`Dia switched to model: ${model}`)
+        ACTIVE_MODEL = model
+        return r
+      } catch (e) {
+        const status = e && (e.status || e.statusCode)
+        lastErr = e
+        if (status === 404 || status === 400) {
+          console.warn(`Model "${model}" not usable (${status}); trying next...`)
+          break // move on to the next candidate model
+        }
+        if (status === 429 || status === 500 || status === 503) {
+          console.warn(`Transient ${status} on "${model}" (attempt ${attempt + 1}); retrying...`)
+          await sleep(700 * (attempt + 1))
+          continue // retry the same model
+        }
+        throw e
+      }
+    }
+  }
+  throw lastErr
+}
 // Groq backup:  AI_BASE_URL=https://api.groq.com/openai/v1  AI_MODEL=llama-3.3-70b-versatile
 // OpenAI later: AI_BASE_URL=https://api.openai.com/v1        AI_MODEL=gpt-4o-mini
 // --------------------------------------------------------------------------------
@@ -109,7 +149,18 @@ app.use((req, res, next) => {
 })
 
 // Health check so the app can auto-detect that Dia's brain is live
-app.get("/health", (req, res) => res.json({ ok: true, model: MODEL, hasKey: !!process.env.AI_API_KEY }))
+app.get("/health", (req, res) => res.json({ ok: true, model: ACTIVE_MODEL, hasKey: !!process.env.AI_API_KEY }))
+
+// Lists the model IDs your API key can actually use (handy for debugging a 404)
+app.get("/models", async (req, res) => {
+  try {
+    const list = await client.models.list()
+    const ids = (list && list.data ? list.data : []).map((m) => m.id).sort()
+    res.json({ count: ids.length, models: ids })
+  } catch (e) {
+    res.status(500).json({ error: String(e && e.message ? e.message : e) })
+  }
+})
 
 app.post("/chat", async (req, res) => {
   if (!process.env.AI_API_KEY) {
@@ -124,12 +175,7 @@ app.post("/chat", async (req, res) => {
     let lastProducts = []
 
     for (let step = 0; step < 4; step++) {
-      const r = await client.chat.completions.create({
-        model: MODEL,
-        messages,
-        tools,
-        temperature: 0.7,
-      })
+      const r = await createCompletion(messages)
       const m = r.choices[0].message
       messages.push(m)
 
@@ -148,7 +194,14 @@ app.post("/chat", async (req, res) => {
     res.json({ reply: "Sorry bestie, please try that again 💖", products: [] })
   } catch (e) {
     console.error(e)
-    res.status(500).json({ error: String(e && e.message ? e.message : e) })
+    const status = e && (e.status || e.statusCode)
+    const retryable = status === 429 || status === 500 || status === 503
+    res.status(retryable ? 503 : 500).json({
+      error: retryable
+        ? "Dia's AI is a bit busy right now (server overloaded) \u2014 please try again in a moment."
+        : String(e && e.message ? e.message : e),
+      retryable,
+    })
   }
 })
 

@@ -551,7 +551,12 @@ setTimeout(()=>{
     try{
       var r = await fetch(AI.chat, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ messages: AI.history.slice(-12) }), signal: ctrl.signal });
       clearTimeout(to);
-      if(!r.ok){ var eb={}; try{ eb = await r.json(); }catch(_){ } throw new Error(eb.error || ('server error ' + r.status)); }
+      if(!r.ok){
+        var eb={}; try{ eb = await r.json(); }catch(_){ }
+        var err = new Error(eb.error || ('server error ' + r.status));
+        err.retryable = !!eb.retryable || r.status === 503 || r.status === 429;
+        throw err;
+      }
       var data = await r.json();
       t.remove();
       var reply = (data.reply || '').trim() || 'Sorry bestie, thoda phir se try karo \ud83d\udc96';
@@ -561,9 +566,10 @@ setTimeout(()=>{
       clearTimeout(to);
       t.remove();
       var aborted = (e && e.name === 'AbortError');
-      if(aborted){
-        AI.history.pop(); // let them resend cleanly
-        addDia('\u23f3 Thoda time lag raha hai \u2014 server abhi jaag raha tha. Ek baar phir bhejo, ab fast reply aayega \ud83d\udc9b');
+      if(aborted || (e && e.retryable)){
+        AI.history.pop(); // let them resend cleanly, stay AI Live
+        var why = aborted ? 'Thoda time lag raha hai (server jaag raha tha)' : 'Dia abhi thodi busy hai (server load)';
+        addDia('\u23f3 ' + why + ' \u2014 ek baar phir bhejo, ab reply aayega \ud83d\udc9b');
         return;
       }
       AI.enabled=false; RESPOND=handle; badge(false);
