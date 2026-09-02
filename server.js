@@ -67,39 +67,63 @@ async function createCompletion(messages) {
 // Optional same-provider backups: AI_MODEL_FALLBACK=llama-3.1-8b-instant
 // --------------------------------------------------------------------------------
 
-// ---------- Real Zuli product search (grounding) ----------
-const CONCERN_KW = {
-  oily: ["oil", "oily", "oil-control", "oil control", "sebum", "matte", "mattifying"],
-  dry: ["dry", "hydrat", "moistur", "nourish", "cream"],
-  acne: ["acne", "pimple", "blemish", "salicylic", "tea tree", "anti-acne", "neem"],
-  pigmentation: ["pigment", "dark spot", "spot", "tan", "vitamin c", "brighten"],
-  dull: ["dull", "glow", "radiance", "brighten"],
-  sensitive: ["sensitive", "gentle", "soothing", "aloe", "mild"],
-  aging: ["aging", "ageing", "wrinkle", "fine line", "retinol", "firm"],
+// ---------- Real Zuli product search (grounding) — intent-aware engine ----------
+// Ported from Zuli's own smartSearch + recommendationEngine so Dia understands
+// price, skin/hair needs, finish, shade & occasion, and can "complete the look".
+const ATTR_WORDS = [
+  // skin
+  "oily", "dry", "combination", "sensitive", "normal", "acne", "acne-prone", "dull",
+  "dusky", "fair", "wheatish", "tan", "pigmented", "pigmentation",
+  // hair
+  "dry hair", "oily hair", "dandruff", "frizzy", "frizz", "hairfall", "hair fall",
+  "damaged", "curly", "straight", "thin hair", "greasy",
+  // finish
+  "matte", "glossy", "shimmer", "satin", "dewy", "waterproof", "long lasting",
+  "long-lasting", "transfer proof", "spf", "hydrating", "lightweight", "creamy", "velvet",
+  // shades
+  "nude", "red", "pink", "maroon", "brown", "coral", "peach", "orange", "purple",
+  "wine", "berry", "mauve", "plum", "rose", "beige", "ivory", "gold", "black",
+  "blue", "green", "burgundy", "magenta",
+  // occasion
+  "wedding", "bridal", "festive", "party", "traditional", "daily", "office", "casual",
+]
+const PRICE_WORDS = {
+  cheap: "asc", cheapest: "asc", budget: "asc", affordable: "asc", lowest: "asc",
+  economical: "asc", inexpensive: "asc", low: "asc",
+  premium: "desc", luxury: "desc", luxe: "desc", expensive: "desc", costly: "desc", highend: "desc",
 }
 
-function scoreProduct(p, { concern, query }) {
-  const hay = `${p.name || ""} ${p.desc || ""} ${p.subcategory || ""} ${p.category || ""}`.toLowerCase()
-  let s = 0
-  if (p.bestseller) s += 2
-  const disc = p.mrp && p.price ? (p.mrp - p.price) / p.mrp : 0
-  s += disc * 2
-  if (concern && CONCERN_KW[concern]) for (const kw of CONCERN_KW[concern]) if (hay.includes(kw)) s += 3
-  if (query) for (const w of query.toLowerCase().split(/\s+/)) if (w.length > 2 && hay.includes(w)) s += 1
-  return s
+function num(s) {
+  const m = String(s).replace(/,/g, "").match(/\d+/)
+  return m ? parseInt(m[0], 10) : null
 }
 
-function searchProducts({ query = "", category, concern, maxPrice, limit = 5 }) {
-  let list = PRODUCTS.slice()
-  if (maxPrice) list = list.filter((p) => Number(p.price) <= Number(maxPrice))
-  if (category) {
-    const c = category.toLowerCase()
-    list = list.filter((p) =>
-      `${p.subcategory || ""} ${p.category || ""} ${p.name || ""}`.toLowerCase().includes(c)
-    )
-  }
-  list.sort((a, b) => scoreProduct(b, { concern, query }) - scoreProduct(a, { concern, query }))
-  return list.slice(0, Math.min(limit, 8)).map((p) => ({
+function parseIntent(raw) {
+  const q = " " + String(raw || "").toLowerCase().trim() + " "
+  const intent = { max: null, min: null, priceSort: null, attrs: [], core: "" }
+  const mBetween = q.match(/between\s*(?:rs\.?|₹)?\s*(\d[\d,]*)\s*(?:and|to|-)\s*(?:rs\.?|₹)?\s*(\d[\d,]*)/)
+  if (mBetween) { intent.min = num(mBetween[1]); intent.max = num(mBetween[2]) }
+  if (intent.max == null) { const m = q.match(/(?:under|below|less than|upto|up to|within|max|maximum|only|<=?)\s*(?:rs\.?|₹)?\s*(\d[\d,]*)/); if (m) intent.max = num(m[1]) }
+  if (intent.min == null) { const m = q.match(/(?:over|above|more than|min|minimum|starting|>=?)\s*(?:rs\.?|₹)?\s*(\d[\d,]*)/); if (m) intent.min = num(m[1]) }
+  if (intent.max == null && intent.min == null) { const m = q.match(/(?:rs\.?|₹)\s*(\d[\d,]*)/) || q.match(/(\d[\d,]*)\s*(?:rs|rupees|inr)\b/); if (m) intent.max = num(m[1]) }
+  for (const w in PRICE_WORDS) { if (q.indexOf(" " + w + " ") >= 0) intent.priceSort = PRICE_WORDS[w] }
+  const attrs = new Set()
+  ATTR_WORDS.forEach((a) => { if (q.indexOf(a) >= 0) attrs.add(a) })
+  intent.attrs = [...attrs]
+  intent.core = q.replace(/[₹<>=]/g, " ").replace(/\d[\d,]*/g, " ").split(/\s+/).filter(Boolean).join(" ").trim()
+  return intent
+}
+
+function textOf(p) {
+  return [
+    p.name, p.brand, p.category, p.subcategory, p.badge, p.color, p.desc,
+    (p.keywords || []).join(" "), (p.tags || []).join(" "),
+    (p.shades || []).map((s) => (typeof s === "string" ? s : s && s.name)).join(" "),
+  ].filter(Boolean).join(" ").toLowerCase()
+}
+
+function shape(p) {
+  return {
     id: p.id,
     name: p.name,
     price: p.price,
@@ -107,9 +131,99 @@ function searchProducts({ query = "", category, concern, maxPrice, limit = 5 }) 
     discountPct: p.mrp && p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0,
     category: p.category,
     subcategory: p.subcategory,
+    brand: p.brand || undefined,
+    badge: p.badge || undefined,
     bestseller: !!p.bestseller,
+    image: p.image || undefined,
     shades: p.shades && p.shades.length ? p.shades : undefined,
-  }))
+  }
+}
+
+function searchProducts({ query = "", category, concern, maxPrice, minPrice, limit = 5 }) {
+  const intent = parseIntent([query, concern].filter(Boolean).join(" "))
+  const max = maxPrice != null ? Number(maxPrice) : intent.max
+  const min = minPrice != null ? Number(minPrice) : intent.min
+  const cat = category ? String(category).toLowerCase() : ""
+  const coreTokens = intent.core.split(/\s+/).filter((t) => t.length > 2)
+  const attrs = concern ? [...new Set([...intent.attrs, String(concern).toLowerCase()])] : intent.attrs
+
+  const scored = []
+  for (const p of PRODUCTS) {
+    const price = Number(p.price)
+    if (max != null && price > max) continue
+    if (min != null && price < min) continue
+    if (cat && !`${p.subcategory || ""} ${p.category || ""} ${p.name || ""}`.toLowerCase().includes(cat)) continue
+    const hay = textOf(p)
+    let s = 0
+    for (const a of attrs) {
+      if (hay.includes(a)) s += 120
+      else { const head = a.split(/[\s-]/)[0]; if (head.length > 3 && hay.includes(head)) s += 60 }
+    }
+    for (const w of coreTokens) if (hay.includes(w)) s += 8
+    if (p.bestseller) s += 20
+    if (p.mrp && price && p.mrp > price) s += Math.min(30, Math.round((1 - price / p.mrp) * 60))
+    if (attrs.length === 0 && coreTokens.length === 0 && (max != null || min != null)) s += 10 // pure price browse
+    if (s > 0) scored.push({ p, s, price })
+  }
+  scored.sort((a, b) => {
+    if (intent.priceSort === "asc" && a.price !== b.price) return a.price - b.price
+    if (intent.priceSort === "desc" && a.price !== b.price) return b.price - a.price
+    return b.s - a.s
+  })
+  return scored.slice(0, Math.min(limit, 8)).map(({ p }) => shape(p))
+}
+
+// "Complete the look" cross-sell — ported from Zuli's recommendationEngine
+const RECO_MAP = {
+  Primer: ["Foundation", "Concealer", "Compact Powder", "Makeup Fixer", "Blush"],
+  Foundation: ["Primer", "Concealer", "Compact Powder", "Blush", "Makeup Fixer"],
+  Concealer: ["Foundation", "Primer", "Compact Powder", "Blush"],
+  "Compact Powder": ["Foundation", "Primer", "Concealer", "Blush", "Makeup Fixer"],
+  Blush: ["Highlighter", "Compact Powder", "Makeup Fixer"],
+  Highlighter: ["Blush", "Compact Powder"],
+  Eyeshadow: ["Eyeliner", "Mascara", "Kajal"],
+  Eyeliner: ["Mascara", "Kajal", "Eyeshadow"],
+  Mascara: ["Eyeliner", "Kajal", "Eyeshadow"],
+  Kajal: ["Mascara", "Eyeliner", "Eyeshadow"],
+  "Makeup Fixer": ["Foundation", "Compact Powder", "Primer"],
+  Necklace: ["Bhaubali Earrings", "Kaan Chain", "Hair Accessories", "Maang Tikka"],
+  "Rani Haar": ["Bhaubali Earrings", "Hair Accessories", "Kalire", "Nath"],
+  Kalire: ["Necklace", "Hair Accessories"],
+  "Bhaubali Earrings": ["Necklace", "Kaan Chain"],
+  "Hair Accessories": ["Necklace", "Bhaubali Earrings"],
+  Facewash: ["Sunscreen", "Face Serum", "Moisturizer", "Face Cream"],
+  "Face Serum": ["Facewash", "Sunscreen", "Moisturizer"],
+  Sunscreen: ["Facewash", "Face Serum", "Moisturizer"],
+  Moisturizer: ["Facewash", "Sunscreen", "Face Serum"],
+}
+
+function completeTheLook({ productId, productName, limit = 4 }) {
+  let base = null
+  if (productId != null) base = PRODUCTS.find((p) => String(p.id) === String(productId))
+  if (!base && productName) base = PRODUCTS.find((p) => String(p.name).toLowerCase().includes(String(productName).toLowerCase()))
+  if (!base) return []
+  const wanted = RECO_MAP[base.subcategory] || []
+  const scoreC = (c) => {
+    if (c.id === base.id) return -1
+    let s = 0
+    if (wanted.includes(c.subcategory)) s += 100
+    else if (c.subcategory === base.subcategory) s += 50
+    else if (c.category === base.category) s += 30
+    else return 0
+    if (base.brand && c.brand && base.brand === c.brand) s += 20
+    if (Math.abs(Number(c.price) - Number(base.price)) <= Number(base.price) * 0.3) s += 15
+    if (c.bestseller) s += 10
+    return s
+  }
+  const ranked = PRODUCTS.map((c) => ({ c, s: scoreC(c) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s)
+  const seen = new Set(), out = []
+  for (const { c } of ranked) {
+    if (seen.has(c.subcategory)) continue
+    seen.add(c.subcategory)
+    out.push(shape(c))
+    if (out.length >= Math.min(limit, 6)) break
+  }
+  return out
 }
 
 const tools = [
@@ -118,21 +232,34 @@ const tools = [
     function: {
       name: "searchProducts",
       description:
-        "Search the real Zuli catalog for products matching a concern, category, and budget. ALWAYS call this before recommending any product.",
+        "Search the real Zuli catalog for products matching what the customer wants — concern/skin type, category, finish, shade, occasion, and budget. ALWAYS call this before recommending any product. Returns real items with image, price & discount.",
       parameters: {
         type: "object",
         properties: {
-          query: { type: "string", description: "what the customer wants, e.g. 'oil control facewash'" },
-          category: { type: "string", description: "optional: facewash, sunscreen, serum, moisturiser, lipstick, etc." },
-          concern: {
-            type: "string",
-            description: "optional skin concern",
-            enum: ["oily", "dry", "acne", "pigmentation", "dull", "sensitive", "aging"],
-          },
+          query: { type: "string", description: "what the customer wants in natural language, e.g. 'matte lipstick for wedding under 300' or 'oil control facewash'" },
+          category: { type: "string", description: "optional category/subcategory filter: facewash, sunscreen, serum, moisturiser, lipstick, necklace, bra, etc." },
+          concern: { type: "string", description: "optional skin/hair concern or attribute, e.g. oily, dry, acne, pigmentation, dandruff, matte, waterproof, bridal" },
           maxPrice: { type: "number", description: "optional max price in INR" },
+          minPrice: { type: "number", description: "optional min price in INR" },
           limit: { type: "number", description: "max results (default 5)" },
         },
         required: ["query"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "completeTheLook",
+      description:
+        "Given a product the customer likes or added, suggest matching Zuli products to complete the look (e.g. foundation -> primer, concealer, compact; necklace -> earrings, maang tikka). Use for cross-sell or 'what goes with this'.",
+      parameters: {
+        type: "object",
+        properties: {
+          productId: { type: "number", description: "id of the base product if known" },
+          productName: { type: "string", description: "name (or part) of the base product if id unknown" },
+          limit: { type: "number", description: "max suggestions (default 4)" },
+        },
       },
     },
   },
@@ -187,7 +314,10 @@ app.post("/chat", async (req, res) => {
         for (const tc of m.tool_calls) {
           let args = {}
           try { args = JSON.parse(tc.function.arguments || "{}") } catch {}
-          const result = tc.function.name === "searchProducts" ? searchProducts(args) : { error: "unknown tool" }
+          let result
+          if (tc.function.name === "searchProducts") result = searchProducts(args)
+          else if (tc.function.name === "completeTheLook") result = completeTheLook(args)
+          else result = { error: "unknown tool" }
           if (Array.isArray(result)) lastProducts = result
           messages.push({ role: "tool", tool_call_id: tc.id, content: JSON.stringify(result) })
         }
