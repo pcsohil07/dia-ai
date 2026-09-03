@@ -1,0 +1,18 @@
+{
+  "name": "Dia — Zuli's AI Beauty Advisor",
+  "short_name": "Dia",
+  "description": "Your personal AI beauty advisor from Zuli. Skincare, makeup & jewellery help in English or Hinglish.",
+  "start_url": "/?src=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0a06",
+  "theme_color": "#0d0a06",
+  "lang": "en-IN",
+  "categories": ["shopping", "lifestyle", "beauty"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
