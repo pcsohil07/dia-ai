@@ -1,0 +1,13 @@
+{
+  "nodeTests": 45,
+  "nodeFailed": 0,
+  "browserChecks": 22,
+  "browserFailed": 0,
+  "browserTestTool": "Playwright 1.63.0 / Chromium",
+  "catalogRecords": 520,
+  "catalogSourceSha256": "b74947dd66e6bade8be73d2cdad70409a1f0f779f4acf096fbd9bc6d33ff4afd",
+  "liveProviderTested": false,
+  "liveCartTested": false,
+  "liveInventoryAvailable": false,
+  "physicalDeviceVoiceTested": false
+}

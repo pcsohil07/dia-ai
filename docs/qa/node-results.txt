@@ -1,0 +1,57 @@
+
+> dia-brain@2.0.0 test
+> node --test tests/*.test.js
+
+✔ catalog builder works as ESM and generated catalog matches real export (52.193564ms)
+✔ builder fails missing source or invalid price without overwriting output (60.520964ms)
+✔ real catalog face wash, oily skin, price ceiling (7.714319ms)
+✔ sensitive skin is restricted to skincare and explicit sensitive tags (8.126667ms)
+✔ lipstick <=300 cannot include a compact powder (2.424032ms)
+✔ requested brand is hard constrained even when empty brand metadata (9.240991ms)
+✔ specific real product name returns that product first (2.81139ms)
+✔ nonsense never qualifies by bestseller or discount (8.842739ms)
+✔ unsupported category and empty catalog have no match (5.915818ms)
+✔ missing optional fields are safe; missing/incorrect prices excluded (0.687719ms)
+✔ explicit unavailability is enforced, unknown inventory is not invented (1.073403ms)
+✔ category cannot be rescued by discount, popularity, or wrong concern (0.54586ms)
+✔ hard price min/max bounds, malformed price parameters (2.522263ms)
+✔ requested shade and finish must be catalog supported (0.768757ms)
+✔ routine sum and TOTAL budget invariant on real catalog (27.784305ms)
+✔ routine does not invent missing categories; no overbudget partial set (5.834686ms)
+✔ makeup routine is real, optional and budget bounded (4.822235ms)
+✔ complete look total includes base; no repeated subcategories (6.681688ms)
+✔ comparison fields missing in catalog remain unavailable (0.519654ms)
+✔ profile sanitizer handles malformed data and never confirms inference (0.150319ms)
+✔ unconfirmed profile does not silently filter search (4.453434ms)
+✔ confirmed profile affects matching (2.317117ms)
+✔ variant selection requires valid size and shade (0.466579ms)
+✔ no configured cart cannot manufacture success (0.768623ms)
+✔ reference adapter confirms quantities/totals, rejects duplicates and errors (0.663356ms)
+✔ cart rejects price change, wrong product and invalid totals (0.406954ms)
+✔ unsafe product URL rejected; route preserves existing ID contract (0.264202ms)
+✔ unrelated skin preferences do not block jewellery or enter its AI context (2.756623ms)
+✔ basic face routine sunscreen has an explicit SPF30+ label and is not body-only (5.830676ms)
+✔ host adapter rejection messages do not leak into customer errors (0.237477ms)
+✔ only dedicated public assets served; internal source/config blocked (87.685718ms)
+✔ CORS allowlist, rejection and preflight (21.109771ms)
+✔ chat validation: roles, content, types, history, last turn (32.30872ms)
+✔ oversized and malformed body rejected (7.730798ms)
+✔ rate limits cannot be bypassed by forged forwarded headers (7.010621ms)
+✔ provider failures sanitized and missing key starts guide mode (19.052531ms)
+✔ provider overall deadline is bounded (31.499068ms)
+✔ concurrency rejects excess work (8.276213ms)
+✔ only confirmed profile added to AI context; unrelated fields not sent (9.754407ms)
+✔ actual search tool validates arguments and returns grounded products (15.521374ms)
+✔ unknown tools cannot modify carts; tool iteration bound (6.334284ms)
+✔ search, routine, compare, product and complete look APIs (38.371692ms)
+✔ analytics opt-in aggregate schema; no conversations or purchase spoof (7.552236ms)
+✔ security headers and snapshot disclosure (4.949879ms)
+✔ model tool arguments cannot relax customer category or budget (11.842782ms)
+ℹ tests 45
+ℹ suites 0
+ℹ pass 45
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 747.241448

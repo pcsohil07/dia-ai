@@ -1,0 +1,28 @@
+{
+  "passed": [
+    "390px layout and labelled input",
+    "secondary tools hidden; composer width preserved",
+    "real catalog search renders honest view actions, not fake cart",
+    "profile saves only explicitly confirmed choices",
+    "profile persists and can be edited",
+    "forget deletes saved preferences and confirmed state",
+    "routine dialog and accurate total display",
+    "two-product comparison does not fabricate missing data",
+    "tools keyboard access and Escape focus return",
+    "photo assistance is optional, local and does not write skin scores",
+    "desktop layout and composer remain within viewport",
+    "analytics sends no events without opt-in",
+    "no uncaught application errors in tested flows",
+    "AI request includes confirmed profile; provider text HTML escaped (stubbed boundary)",
+    "AI error falls back safely to catalog",
+    "website widget uses shared engine and honest view-only fallback",
+    "widget mobile bounds",
+    "widget Escape closes panel",
+    "standalone variant/quantity dialog updates reference host adapter only after confirmation",
+    "reference host merges quantities and confirms subtotal; no second cart is created",
+    "microphone permission error keeps text available without retry loop (recognition stub)",
+    "PWA cached shell supports offline catalog discovery"
+  ],
+  "count": 22,
+  "boundaries": "AI responses stubbed only for serialization/error tests; no live provider/cart/voice/device claims."
+}

@@ -1,0 +1,23 @@
+PASS 390px layout and labelled input
+PASS secondary tools hidden; composer width preserved
+PASS real catalog search renders honest view actions, not fake cart
+PASS profile saves only explicitly confirmed choices
+PASS profile persists and can be edited
+PASS forget deletes saved preferences and confirmed state
+PASS routine dialog and accurate total display
+PASS two-product comparison does not fabricate missing data
+PASS tools keyboard access and Escape focus return
+PASS photo assistance is optional, local and does not write skin scores
+PASS desktop layout and composer remain within viewport
+PASS analytics sends no events without opt-in
+PASS no uncaught application errors in tested flows
+PASS AI request includes confirmed profile; provider text HTML escaped (stubbed boundary)
+PASS AI error falls back safely to catalog
+PASS website widget uses shared engine and honest view-only fallback
+PASS widget mobile bounds
+PASS widget Escape closes panel
+PASS standalone variant/quantity dialog updates reference host adapter only after confirmation
+PASS reference host merges quantities and confirms subtotal; no second cart is created
+PASS microphone permission error keeps text available without retry loop (recognition stub)
+PASS PWA cached shell supports offline catalog discovery
+Browser checks passed: 22

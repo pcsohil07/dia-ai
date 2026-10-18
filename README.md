@@ -1,61 +1,61 @@
-# Dia's Brain Kit (Free Start) — now with the full connected app 💄🧠
+# DIA 2.0 — Digital Intelligence Assistant
+## ZULI Beauty Guide · Chocolate Luxe
 
-Run ONE command and you get the complete Dia app, powered by a real AI brain + your real 520 Zuli products.
-Starts 100% FREE on Google Gemini. Switch to a paid model later by changing 3 env vars.
+An incremental upgrade of the supplied DIA project. The original character, interface structure, theme switch, voice components, shade exploration, website widget and PWA remain. Search is now shared, security hardened, and shopping states honest.
 
-## What's inside
-- `index.html` — the full Dia app (beautiful chat UI). Served automatically by the backend.
-- `server.js` — the backend (AI chat + real Zuli product search via "function calling")
-- `dia_prompt.txt` — Dia's personality + rules (edit her voice here)
-- `zuli_products.json` — your real 520-product catalog
-- `package.json` — dependencies
+## Quick start
+Requires Node.js 20+ and npm.
 
-## Step 1 — Get a FREE AI key (no credit card)
-1. Go to https://aistudio.google.com
-2. Sign in with Google → click "Get API key" → create a key.
-3. Copy it.
+```sh
+npm ci
+npm run build
+npm test
+npm start
+```
+Open http://localhost:3000. Without a key, real catalog discovery, optional profile, budget routines, comparisons, complete-the-look and offline catalog guide work. This mode is not a general-purpose AI model.
 
-## Step 2 — Run it
-```bash
-npm install
-# Mac/Linux:
-AI_API_KEY=YOUR_FREE_KEY npm start
-# Windows (PowerShell):
-$env:AI_API_KEY="YOUR_FREE_KEY"; npm start
+For live AI, copy `.env.example` to a private `.env`, replace placeholders, and run:
+
+```sh
+node --env-file=.env server.js
 ```
 
-## Step 3 — Open the app 🎉
-Open **http://localhost:3000** in your browser.
-That's it — the full Dia app loads and the header shows **“AI Live · Dia's Brain”**.
-Now Dia can answer *any* question in English or Hinglish, help first, and recommend real Zuli products.
+`npm start` uses environment variables already supplied by your shell/host; it does not automatically load `.env`. Never publish `.env`. Default provider: Groq OpenAI-compatible endpoint, `llama-3.3-70b-versatile`. Other compatible providers require their own AI_BASE_URL, AI_MODEL and key. No provider credentials were supplied or live provider replies tested during this upgrade.
 
-> The app auto-detects the brain. If the backend isn't running, the same app still works in **Demo mode** (fast built-in rules) — so it never breaks in front of a customer.
+## Shopping and inventory — important
+This ZIP does not include the ZULI cart implementation, product page, checkout, image assets, or authoritative inventory API. Standalone cards default to **View product**, using the existing route contract `product.html?id=...`. The actual live route and image hosting must be confirmed by the store owner. No fake success notification remains. No duplicate local cart or payment implementation was added.
 
-## (Optional) Talk to the brain directly
-```bash
-curl -X POST http://localhost:3000/chat \
-  -H "Content-Type: application/json" \
-  -d '{"messages":[{"role":"user","content":"meri skin oily hai, kya karu?"}]}'
+A real cart can be connected with the explicit host-owned adapter in [docs/CART-INTEGRATION.md](docs/CART-INTEGRATION.md). Adapter behavior is tested using a reference test double, **not a live store cart**.
+
+## Documentation
+- [Initial audit and confirmed defects](docs/BASELINE.md)
+- [Architecture, route compatibility and configuration](docs/ARCHITECTURE.md)
+- [Cart integration contract](docs/CART-INTEGRATION.md)
+- [Catalog source / refresh process](docs/CATALOG.md)
+- [Security changes and remaining operational requirements](docs/SECURITY.md)
+- [Testing and verification boundaries](docs/TESTING.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Privacy-conscious analytics](docs/ANALYTICS.md)
+- [Known limitations / verification checklist](docs/VERIFICATION.md)
+- [Changed files and rationale](docs/CHANGES.md)
+
+## Structure
 ```
-You get back `{ reply, products }` — `reply` is Dia's message, `products` are real Zuli items shown as cards.
-
-## Shifting to another model later (one line each)
-| Provider | AI_BASE_URL | AI_MODEL |
-| --- | --- | --- |
-| Google Gemini (free) | https://generativelanguage.googleapis.com/v1beta/openai/ | gemini-2.5-flash |
-| Groq (free, fast) | https://api.groq.com/openai/v1 | llama-3.3-70b-versatile |
-| OpenAI (paid) | https://api.openai.com/v1 | gpt-4o-mini |
-
-All are OpenAI-compatible, so only the key + these two values change. Example:
-```bash
-AI_API_KEY=YOUR_GROQ_KEY AI_BASE_URL=https://api.groq.com/openai/v1 AI_MODEL=llama-3.3-70b-versatile npm start
+server.js             Provider/environment wiring; compatible /chat API
+lib/app.js            Express app, validation, public routes, tool orchestration
+public/               ONLY web-served app files
+  core.js             One search/profile/routine/comparison/look engine (Node + browser)
+  cart.js             Verified host adapter boundary; never a separate cart
+  catalog.js          Generated snapshot of the real 520-product catalog
+  legacy.js           Original renderer, concern guidance, bilingual helpers, wiring
+  app.js              Profile controls, safe AI connection, shopping UI, analytics consent
+  voice.js / mic.js    Retained browser voice implementation with safer lifecycle
+  shade.js            Approximate local colour exploration; no clinical scores or saved guesses
+  index.html          Original layout and character artwork, extracted scripts
+site/dia.js           Updated drop-in website widget; shared core dependencies
+zuli_products.json    Product source export (snapshot; not live inventory)
+build-catalog.js      ESM catalog validator/generator, configurable paths
+tests/               Built-in Node tests + optional Playwright browser QA
 ```
 
-## Going live on your Zuli website/app later
-- Host `server.js` (Render, Railway, a small VPS, etc.) and keep the API key on the server — never in the frontend.
-- Point the app's chat at your hosted `/chat` URL (or just serve `index.html` from the same server, like it does now).
-- Add rate limiting, caching, and analytics before a big launch.
-
-## Notes
-- Keep your API key on the server only — never inside index.html or any public page.
-- This is a starter you can grow into the real thing.
+Do not open the root index file as the application; run the server. The root file now gives explicit startup instructions. Installed PWA offline mode retains catalog discovery but never claims live AI, current prices or stock.

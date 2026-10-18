@@ -1,0 +1,58 @@
+[
+  {
+    "pair": "Primary on dialog",
+    "foreground": "#fff2df",
+    "background": "#261a12",
+    "ratio": 15.35,
+    "AA_normal_text": true
+  },
+  {
+    "pair": "Secondary on dialog",
+    "foreground": "#dfc8a7",
+    "background": "#261a12",
+    "ratio": 10.46,
+    "AA_normal_text": true
+  },
+  {
+    "pair": "Header subtitle",
+    "foreground": "#b3a894",
+    "background": "#0d0a06",
+    "ratio": 8.41,
+    "AA_normal_text": true
+  },
+  {
+    "pair": "Input placeholder",
+    "foreground": "#b9a98e",
+    "background": "#211a12",
+    "ratio": 7.48,
+    "AA_normal_text": true
+  },
+  {
+    "pair": "Card note",
+    "foreground": "#d6b98f",
+    "background": "#17120c",
+    "ratio": 9.92,
+    "AA_normal_text": true
+  },
+  {
+    "pair": "Primary button",
+    "foreground": "#25190f",
+    "background": "#e6bf79",
+    "ratio": 9.87,
+    "AA_normal_text": true
+  },
+  {
+    "pair": "Widget tags",
+    "foreground": "#67513c",
+    "background": "#ffffff",
+    "ratio": 7.45,
+    "AA_normal_text": true
+  },
+  {
+    "pair": "Widget view button",
+    "foreground": "#50351e",
+    "background": "#ead8b9",
+    "ratio": 8.04,
+    "AA_normal_text": true
+  }
+]
