@@ -653,18 +653,21 @@
     const open = tools.hidden;
     tools.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? "×" : "+";
     if (open && e.detail === 0) tools.querySelector('button:not([style*="none"])')?.focus();
   };
   tools.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       tools.hidden = true;
       toggle.setAttribute("aria-expanded", "false");
+      toggle.textContent = "+";
       toggle.focus();
     }
   });
   // The old camera skin-scoring feature was removed. Voice photo intent opens honest shade exploration.
   const cam = button("Approximate shade / photo", () => window.diaShadeStart?.(), "camBtn");
   cam.setAttribute("aria-label", "Optional approximate shade exploration, not skin analysis");
+  tools.insertBefore(cam, privacy);
   fetch("/health", { cache: "no-store" })
     .then((r) => r.json())
     .then((h) => {

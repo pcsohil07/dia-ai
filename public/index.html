@@ -217,29 +217,34 @@ body{overflow:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
 .callpanel .wave{cursor:pointer;}
 @media (max-width:400px){.cp-status{min-width:92px;font-size:11.5px;}.callpanel{gap:7px;padding:9px 11px;bottom:78px;}}
 </style>
-<link href="/upgrade.css" rel="stylesheet"/></head>
+<link href="/upgrade.css" rel="stylesheet"/>
+<link href="/premium.css" rel="stylesheet"/></head>
 <body>
 <div class="app">
 <div class="splash" id="splash">
-<div class="s-orb">✨</div>
-<h1>Hi, I'm Dia</h1>
-<p>Your personal AI beauty advisor by Zuli 💗<br/>Skincare, makeup &amp; jewelry — I'll help you find what's perfect for you.</p>
-<div class="s-feats"><span>🧴 Skincare</span><span>💄 Makeup</span><span>💍 Jewelry</span></div>
-<button class="s-start" id="sStart">Start chatting →</button>
+  <div class="splash-top"><span class="splash-brand">ZULI <span>BEAUTY</span></span><span class="splash-edition">YOUR BEAUTY GUIDE</span></div>
+  <div class="splash-content">
+    <div class="s-orb" aria-hidden="true">D</div>
+    <div class="splash-eyebrow">A LITTLE HELP, A LOT OF YOU</div>
+    <h1>Beauty feels better<br/><em>when it’s personal.</em></h1>
+    <p>Meet Dia, your ZULI beauty guide. Discover products and routines that feel right for you.</p>
+    <button class="s-start" id="sStart" type="button">Start a conversation <span aria-hidden="true">↗</span></button>
+    <div class="s-feats"><span>SKINCARE</span><span>MAKEUP</span><span>JEWELLERY</span></div>
+  </div>
+  <div class="splash-bottom">THOUGHTFULLY YOURS, ZULI <span>✦</span></div>
 </div>
-<div class="header">
-<div class="avatar">✨</div>
-<div>
-<div class="h-title">Dia</div>
-<div class="h-sub"><span class="dot"></span> Zuli's AI Beauty Advisor · EN / हिं</div>
+<header class="header">
+  <div class="avatar" aria-hidden="true">D</div>
+  <div class="header-copy"><div class="h-title">Dia <span>by ZULI</span></div><div class="h-sub">ZULI Beauty Guide</div></div>
+  <button aria-label="Toggle theme" class="theme-btn" id="themeBtn" type="button">Light</button>
+</header>
+<div aria-label="Conversation with Dia" aria-live="polite" aria-relevant="additions" class="chat" id="chat" role="log">
+  <div class="chat-intro"><div class="intro-kicker">YOUR PERSONAL BEAUTY GUIDE</div><h1>Let’s find your<br/><em>kind of beautiful.</em></h1><p>Thoughtful beauty advice, made for you.</p><div class="intro-rule"></div></div>
 </div>
-<button aria-label="Toggle theme" class="theme-btn" id="themeBtn">🌙</button>
-<div class="brandmark">ZULI</div>
-</div>
-<div aria-label="Conversation with Dia" aria-live="polite" aria-relevant="additions" class="chat" id="chat" role="log"></div>
+<div class="suggestion-label">A LITTLE INSPIRATION <span>↗</span></div>
 <div class="chips" id="chips"></div>
 <div class="inputbar">
-<input aria-label="Message Dia" autocomplete="off" id="input" maxlength="3000" placeholder="Ask Dia… / Dia se poochho…" type="text"/>
+<input aria-label="Message Dia" autocomplete="off" id="input" maxlength="3000" placeholder="Ask Dia anything…" type="text"/>
 <button aria-label="Live talk" class="callbtn" id="callBtn" style="display:none">📞</button>
 <button aria-label="Voice input" class="mic" id="mic" style="display:none">🎤</button>
 <button aria-label="Send message" class="send" id="send">↑</button>

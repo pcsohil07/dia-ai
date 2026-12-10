@@ -1,11 +1,11 @@
 /* DIA-INIT-ENH */
 (function () {
   try {
-    if (localStorage.getItem("diaTheme") === "light") document.body.classList.add("light");
+    if (localStorage.getItem("diaTheme") !== "dark") document.body.classList.add("light");
   } catch (e) {}
   var tb = document.getElementById("themeBtn");
   function syncIcon() {
-    if (tb) tb.textContent = document.body.classList.contains("light") ? "☀️" : "🌙";
+    if (tb) { var light = document.body.classList.contains("light"); tb.textContent = light ? "Dark" : "Light"; tb.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme"); }
   }
   syncIcon();
   if (tb)
@@ -23,16 +23,10 @@
     ss = document.getElementById("sStart");
   function hideSplash() {
     if (sp) sp.classList.add("hide");
-    var inp = document.getElementById("input");
-    if (inp)
-      setTimeout(function () {
-        try {
-          inp.focus();
-        } catch (e) {}
-      }, 300);
+
   }
   if (ss) ss.addEventListener("click", hideSplash);
-  if (sp) setTimeout(hideSplash, 6000);
+
   var chatEl = document.getElementById("chat");
   if (chatEl)
     chatEl.addEventListener("click", function (e) {

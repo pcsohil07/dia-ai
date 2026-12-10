@@ -390,7 +390,7 @@ function cardHTML(p) {
   return window.DiaApp.cardHTML(p);
 }
 function addDia(html, products, opts) {
-  const row = el('<div class="row dia"><div class="mini">✨</div><div class="bubble"></div></div>');
+  const row = el('<div class="row dia"><div class="mini" aria-hidden="true">D</div><div class="bubble"></div></div>');
   const bubble = row.querySelector(".bubble");
   bubble.innerHTML = html;
   if (products && products.length) {
@@ -413,7 +413,7 @@ function addDia(html, products, opts) {
 }
 function typing() {
   const row = el(
-    '<div class="row dia" id="typing"><div class="mini">✨</div><div class="bubble"><span class="sr-only">Dia is preparing a reply.</span><div class="typing"><span></span><span></span><span></span></div></div></div>',
+    '<div class="row dia" id="typing"><div class="mini" aria-hidden="true">D</div><div class="bubble"><span class="sr-only">Dia is preparing a reply.</span><div class="typing"><span></span><span></span><span></span></div></div></div>',
   );
   chat.appendChild(row);
   scrollDown();
@@ -509,6 +509,6 @@ QCHIPS.forEach((c) => {
 });
 setTimeout(() => {
   addDia(
-    "Hi! Main <b>Dia</b> hoon, your ZULI Beauty Guide. 🤎 Products, routines, ya beauty concern — kahan se shuru karein?",
+    "Hi, I’m <b>Dia</b>. Tell me what you’re looking for, or choose a suggestion below to get started.",
   );
 }, 300);
