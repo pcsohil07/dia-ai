@@ -57,6 +57,18 @@
       setSt(e.detail && e.detail.state);
     } catch (err) {}
   });
+  var heardTimer = null;
+  document.addEventListener("diaVoiceHeard", function (e) {
+    var t = (e.detail && e.detail.text) || "";
+    if (!t || !callBtn.classList.contains("live")) return;
+    status.textContent = "“" + (t.length > 26 ? t.slice(0, 26) + "…" : t) + "”";
+    clearTimeout(heardTimer);
+    heardTimer = setTimeout(function () {
+      if (callBtn.classList.contains("live") && panel.getAttribute("data-state") !== "speak") {
+        status.textContent = isHi() ? "Sun rahi hoon…" : "Listening…";
+      }
+    }, 2200);
+  });
   new MutationObserver(function () {
     if (!callBtn.classList.contains("live")) panel.classList.remove("show");
     else panel.classList.add("show");

@@ -336,21 +336,21 @@ body.light .card-note {
 }
 @media (max-width: 420px) {
   .card .thumb {
-    display: none;
+    width: 48px !important;
+    height: 56px !important;
   }
   .bubble {
     padding: 12px !important;
   }
   .card-actions button {
-    padding: 8px;
-    font-size: 14px;
+    padding: 8px 10px;
+    font-size: 13.5px;
   }
   #chips {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr;
-  }
-  #chips .qchip:last-child {
-    grid-column: 1/-1;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
   }
 }
 @media (prefers-reduced-motion: reduce) {

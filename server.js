@@ -16,7 +16,14 @@ const app = createApp({
   provider: client
     ? ({ messages, tools, signal }) =>
         client.chat.completions.create(
-          { model, messages, tools, temperature: 0.4, max_tokens: 1200 },
+          { model, messages, tools, temperature: 0.35, max_tokens: 450 },
+          { signal },
+        )
+    : null,
+  providerStream: client
+    ? ({ messages, tools, signal }) =>
+        client.chat.completions.create(
+          { model, messages, tools, temperature: 0.35, max_tokens: 450, stream: true },
           { signal },
         )
     : null,

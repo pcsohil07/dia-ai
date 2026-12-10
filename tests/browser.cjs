@@ -8,7 +8,7 @@ const OUT = process.env.DIA_QA_OUTPUT || path.resolve(__dirname, "../docs/qa");
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH || "/usr/local/bin/chromium",
+    executablePath: process.env.CHROMIUM_PATH || undefined,
     headless: true,
     args: ["--no-sandbox"],
   });

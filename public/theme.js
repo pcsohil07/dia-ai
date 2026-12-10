@@ -1,11 +1,17 @@
 /* DIA-INIT-ENH */
 (function () {
   try {
-    if (localStorage.getItem("diaTheme") === "light") document.body.classList.add("light");
+    if (localStorage.getItem("diaTheme") !== "dark") document.body.classList.add("light");
   } catch (e) {}
   var tb = document.getElementById("themeBtn");
   function syncIcon() {
-    if (tb) tb.textContent = document.body.classList.contains("light") ? "☀️" : "🌙";
+    var light = document.body.classList.contains("light");
+    if (tb) {
+      tb.textContent = light ? "Dark" : "Light";
+      tb.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", light ? "#f5f0ea" : "#17110a");
   }
   syncIcon();
   if (tb)
@@ -23,16 +29,10 @@
     ss = document.getElementById("sStart");
   function hideSplash() {
     if (sp) sp.classList.add("hide");
-    var inp = document.getElementById("input");
-    if (inp)
-      setTimeout(function () {
-        try {
-          inp.focus();
-        } catch (e) {}
-      }, 300);
+
   }
   if (ss) ss.addEventListener("click", hideSplash);
-  if (sp) setTimeout(hideSplash, 6000);
+
   var chatEl = document.getElementById("chat");
   if (chatEl)
     chatEl.addEventListener("click", function (e) {
@@ -47,11 +47,12 @@
   setTimeout(function () {
     if (chips && !chips.children.length) {
       var starters = [
-        ["✨ Oily skin routine", "oily skin routine"],
-        ["💄 Wedding makeup", "matte lipstick for wedding"],
-        ["💍 Necklace under ₹500", "necklace under 500"],
-        ["🧴 Acne facewash", "acne facewash"],
-        ["🔥 Bestsellers", "show me your bestsellers"],
+        ["✨ 30s Skin Quiz", "skin quiz"],
+        ["🧴 Oily skin routine", "oily skin routine under 800"],
+        ["💍 Bridal & festive edit", "wedding bridal look under 1500"],
+        ["🎨 Match my shade", "which lipstick shade suits warm skin"],
+        ["🧴 Acne facewash", "acne facewash under 250"],
+        ["🎁 Beauty gift sets", "gifting perfume or facial kit"],
       ];
       starters.forEach(function (s) {
         var b = document.createElement("div");

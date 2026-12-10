@@ -9,6 +9,8 @@ const SESSION = {
   lang: "hi",
   skinType: null,
   lastConcern: null,
+  lastCategory: null,
+  lastProducts: [],
   budget: null,
   awaiting: null,
   pendingQ: null,
@@ -182,85 +184,72 @@ const CONCERN_INFO = {
   oily: {
     word_en: "oiliness",
     word_hi: "oiliness",
-    explain_en:
-      "Oily skin makes extra sebum, so your face looks shiny and pores can feel bigger — totally manageable though. 💛",
-    explain_hi:
-      "Oily skin mein extra sebum banta hai, isliye chehra shiny lagta hai aur pores bade feel hote hain — tension mat lo, ye easily manage hota hai. 💛",
+    explain_en: "<b>Oily skin</b> makes extra sebum — easy to control with light products:",
+    explain_hi: "<b>Oily skin</b> mein extra oil banta hai — light routine se control ho jaata hai:",
     tip_en:
-      "Keep it simple: gentle cleanser → lightweight gel moisturizer → sunscreen every morning. Don't over-wash, it actually makes oil worse.",
+      "• <b>Wash 2x daily:</b> Gentle cleanser (over-washing increases oil)<br>• <b>Light gel:</b> Oil-free moisturizer keeps pores calm<br>• <b>AM Sunscreen:</b> Non-greasy SPF 30+ every morning",
     tip_hi:
-      "Routine simple rakho: gentle cleanser → lightweight gel moisturizer → roz subah sunscreen. Baar-baar face mat dhoona, oil aur badhta hai.",
+      "• <b>Wash 2x daily:</b> Gentle cleanser (baar-baar dhone se oil badhta hai)<br>• <b>Light gel:</b> Oil-free moisturizer lagayein<br>• <b>Subah SPF:</b> Lightweight sunscreen roz lagayein",
   },
   dry: {
     word_en: "dryness",
     word_hi: "dryness",
-    explain_en:
-      "Dry skin lacks moisture, so it can feel tight, flaky or itchy — the goal is to lock hydration in. 💛",
-    explain_hi:
-      "Dry skin mein moisture ki kami hoti hai, isliye kheencha-kheencha, papdi ya khujli feel hoti hai — hydration lock karna hai. 💛",
+    explain_en: "<b>Dry skin</b> needs moisture locked in — keep it gentle & creamy:",
+    explain_hi: "<b>Dry skin</b> mein moisture ki kami hoti hai — hydration lock karna zaroori hai:",
     tip_en:
-      "Use a creamy (non-foaming) cleanser → a rich moisturizer while skin is still damp → sunscreen in the AM. Avoid very hot water.",
+      "• <b>Creamy wash:</b> Non-foaming cleanser, skip hot water<br>• <b>Damp skin:</b> Apply rich moisturizer within 1 min of washing<br>• <b>AM Sunscreen:</b> Hydrating SPF 30+ daily",
     tip_hi:
-      "Creamy (non-foaming) cleanser use karo → skin thodi geeli ho tab rich moisturizer lagao → subah sunscreen. Bahut garam paani avoid karo.",
+      "• <b>Creamy cleanser:</b> Garam paani avoid karein<br>• <b>Geeli skin par:</b> Dhone ke turant baad moisturizer lagayein<br>• <b>Subah SPF:</b> Hydrating sunscreen roz use karein",
   },
   acne: {
     word_en: "acne",
     word_hi: "acne",
-    explain_en:
-      "Acne happens when pores clog with oil + dead skin and bacteria grow — gentle, consistent care beats harsh scrubbing. 💛",
-    explain_hi:
-      "Acne tab hota hai jab pores oil + dead skin se band ho jaate hain aur bacteria badhte hain — gentle aur regular care hi kaam karti hai, ragadna nahi. 💛",
+    explain_en: "<b>Breakouts</b> happen when pores clog — gentle daily care beats scrubbing:",
+    explain_hi: "<b>Pimples</b> pores band hone se hote hain — ragadna band karein, gentle care karein:",
     tip_en:
-      "Gentle cleanser (salicylic/tea tree) → a light oil-free moisturizer → sunscreen. Don't pick at pimples, and go slow with actives.",
+      "• <b>Cleanser:</b> Salicylic acid or tea tree facewash (unclogs pores)<br>• <b>Moisturizer:</b> Light oil-free gel (never skip it)<br>• <b>Hands off:</b> Don't pop pimples; add 1 active slowly",
     tip_hi:
-      "Gentle cleanser (salicylic/tea tree) → light oil-free moisturizer → sunscreen. Pimples ko chhedo mat, aur actives dheere-dheere shuru karo.",
+      "• <b>Cleanser:</b> Salicylic acid ya tea tree facewash (pores saaf rakhe)<br>• <b>Moisturizer:</b> Light oil-free gel zaroor lagayein<br>• <b>Care:</b> Pimples mat phodein, naye actives dheere shuru karein",
   },
   pigment: {
     word_en: "pigmentation",
     word_hi: "pigmentation",
-    explain_en:
-      "Dark spots & tan come from extra melanin (often from sun) — sunscreen is the #1 fix, brightening actives help fade them. 💛",
-    explain_hi:
-      "Dark spots aur tan extra melanin ki wajah se aate hain (aksar dhoop se) — sunscreen sabse zaroori hai, brightening actives dheere-dheere fade karte hain. 💛",
+    explain_en: "<b>Dark spots & tan</b> come from excess melanin — sun protection is key:",
+    explain_hi: "<b>Dark spots aur tan</b> dhoop se badhte hain — sunscreen sabse bada fix hai:",
     tip_en:
-      "Daily sunscreen is a must → add a vitamin C / niacinamide serum → be patient, fading takes a few weeks.",
+      "• <b>Daily SPF 30+:</b> #1 step so spots don't darken again<br>• <b>Vitamin C / Niacinamide:</b> Brightens & fades uneven tone<br>• <b>Timeline:</b> Visible fading takes 4–8 weeks of regular use",
     tip_hi:
-      "Roz sunscreen must hai → vitamin C / niacinamide serum add karo → thoda patience rakho, fade hone mein kuch hafte lagte hain.",
+      "• <b>Roz SPF 30+:</b> Bina sunscreen ke daag wapas aate hain<br>• <b>Vitamin C / Niacinamide:</b> Tone bright aur even banata hai<br>• <b>Patience:</b> Result dikhne mein 4–8 hafte lagte hain",
   },
   dull: {
     word_en: "dullness",
     word_hi: "dullness",
-    explain_en: "Dullness is usually dead skin buildup + dehydration hiding your natural glow. 💛",
-    explain_hi:
-      "Dullness aksar dead skin + dehydration ki wajah se hota hai jo natural glow ko chhupa deta hai. 💛",
+    explain_en: "<b>Dull skin</b> is usually dehydration + dead skin buildup:",
+    explain_hi: "<b>Dull skin</b> aksar dehydration aur dead skin ki wajah se hoti hai:",
     tip_en:
-      "Cleanse gently → a vitamin C / brightening serum → hydrate well → sunscreen. Exfoliate 1–2x a week (not daily).",
+      "• <b>Brightening serum:</b> Vitamin C in the morning boosts glow<br>• <b>Hydrate well:</b> Don't skip moisturizer<br>• <b>Sunscreen:</b> Protects fresh glow from UV dullness",
     tip_hi:
-      "Gently cleanse karo → vitamin C / brightening serum → achhe se hydrate → sunscreen. Hafte mein 1–2 baar exfoliate (roz nahi).",
+      "• <b>Brightening serum:</b> Subah Vitamin C glow lata hai<br>• <b>Hydration:</b> Moisturizer kabhi skip na karein<br>• <b>Sunscreen:</b> UV se glow kharab hone se bachata hai",
   },
   sensitive: {
     word_en: "sensitivity",
     word_hi: "sensitivity",
-    explain_en:
-      "Sensitive skin reacts easily (redness, stinging) — fewer, gentler products are better. 💛",
-    explain_hi:
-      "Sensitive skin jaldi react karti hai (redness, jalan) — kam aur gentle products behtar hote hain. 💛",
+    explain_en: "<b>Sensitive skin</b> reacts easily — fewer, gentler steps work best:",
+    explain_hi: "<b>Sensitive skin</b> jaldi react karti hai — kam aur mild products best hote hain:",
     tip_en:
-      "Fragrance-free gentle cleanser → soothing moisturizer (aloe) → mineral sunscreen. Always patch-test new products.",
+      "• <b>Mild cleanser:</b> Gentle, fragrance-free wash only<br>• <b>Soothing care:</b> Aloe / barrier moisturizer calms redness<br>• <b>Patch test:</b> Test every new product on jawline for 24h",
     tip_hi:
-      "Fragrance-free gentle cleanser → soothing moisturizer (aloe) → mineral sunscreen. Naya product hamesha patch-test karo.",
+      "• <b>Mild cleanser:</b> Fragrance-free gentle wash use karein<br>• <b>Soothing care:</b> Aloe ya barrier cream jalan kam karti hai<br>• <b>Patch test:</b> Naya product pehle jawline par check karein",
   },
   aging: {
     word_en: "fine lines",
     word_hi: "fine lines",
-    explain_en:
-      "Fine lines come with time + sun damage — hydration, sunscreen and gentle actives keep skin firm and fresh. 💛",
-    explain_hi:
-      "Fine lines time + sun damage se aate hain — hydration, sunscreen aur gentle actives skin ko firm aur fresh rakhte hain. 💛",
+    explain_en: "<b>Fine lines</b> come from sun + moisture loss — prevention is simple:",
+    explain_hi: "<b>Fine lines</b> dhoop aur dryness se aati hain — basic care se smooth rehta hai:",
     tip_en:
-      "Hydrating cleanser → a serum (vitamin C in AM) → rich moisturizer → daily sunscreen (the biggest anti-ageing step!).",
+      "• <b>Daily SPF:</b> #1 anti-ageing step against UV damage<br>• <b>AM Vitamin C:</b> Supports firmness and glow<br>• <b>PM Moisture:</b> Rich cream keeps skin plump overnight",
     tip_hi:
-      "Hydrating cleanser → serum (subah vitamin C) → rich moisturizer → roz sunscreen (sabse bada anti-ageing step!).",
+      "• <b>Roz Sunscreen:</b> UV damage rokne ka sabse bada step<br>• <b>Subah Vitamin C:</b> Skin ko firm aur fresh rakhta hai<br>• <b>Raat Moisturizer:</b> Rich cream skin ko plump rakhti hai",
   },
 };
 
@@ -390,7 +379,7 @@ function cardHTML(p) {
   return window.DiaApp.cardHTML(p);
 }
 function addDia(html, products, opts) {
-  const row = el('<div class="row dia"><div class="mini">✨</div><div class="bubble"></div></div>');
+  const row = el('<div class="row dia"><div class="mini" aria-hidden="true">D</div><div class="bubble"></div></div>');
   const bubble = row.querySelector(".bubble");
   bubble.innerHTML = html;
   if (products && products.length) {
@@ -413,7 +402,7 @@ function addDia(html, products, opts) {
 }
 function typing() {
   const row = el(
-    '<div class="row dia" id="typing"><div class="mini">✨</div><div class="bubble"><span class="sr-only">Dia is preparing a reply.</span><div class="typing"><span></span><span></span><span></span></div></div></div>',
+    '<div class="row dia" id="typing"><div class="mini" aria-hidden="true">D</div><div class="bubble"><span class="sr-only">Dia is preparing a reply.</span><div class="typing"><span></span><span></span><span></span></div></div></div>',
   );
   chat.appendChild(row);
   scrollDown();
@@ -443,40 +432,50 @@ function helpFirst(concern) {
   const explain = L(info.explain_en, info.explain_hi);
   const tip = L(info.tip_en, info.tip_hi);
   let question;
+  let opts;
   if (concern !== "acne") {
     question = L(
-      "One quick thing — do you also get acne or pimples, or is it mainly " + info.word_en + "?",
-      "Ek cheez batao — acne ya pimples bhi hote hain, ya mainly " + info.word_hi + " hi hai?",
+      "Do you also get pimples/acne, or mainly " + info.word_en + "?",
+      "Kya aapko pimples bhi hote hain, ya sirf " + info.word_hi + "?",
     );
     SESSION.pendingQ = "acne";
+    opts = [
+      { label: L("Yes, pimples too", "Haan, pimples bhi"), action: () => send("yes") },
+      { label: L("No, just " + info.word_en, "Nahi, sirf " + info.word_hi), action: () => send("no") },
+      { label: L("Show budget options (₹300)", "₹300 ke andar dikhao"), action: () => send("facewash under 300") },
+    ];
   } else {
     question = L(
-      "Got it. What budget should I keep in mind? (e.g. ₹200–₹500)",
-      "Samajh gayi. Budget kya rakhu? (jaise ₹200–₹500)",
+      "What budget works best? (e.g. under ₹300 or ₹500)",
+      "Budget kya rakhu? (jaise ₹300 ya ₹500 ke andar)",
     );
     SESSION.pendingQ = "budget";
+    opts = [
+      { label: L("Acne facewash under ₹250", "₹250 ke andar"), action: () => send("acne facewash under 250") },
+      { label: L("Acne routine under ₹600", "Routine ₹600 ke andar"), action: () => send("skincare routine under 600") },
+    ];
   }
   SESSION.awaiting = "concern_detail";
-  diaRespond(() => addDia(explain + "<br><br>" + tip + "<br><br>" + question));
+  diaRespond(() => addDia(explain + "<br>" + tip + "<br><br>" + question, null, { options: opts }));
 }
 
 function howTo(q) {
   if (q.includes("sunscreen") || q.includes("spf"))
     return L(
-      "☀️ <b>How to use sunscreen:</b><br>1. Last step of your morning routine.<br>2. Two finger-lengths for face + neck.<br>3. Reapply at least every 2 hours outdoors and after swimming or sweating, following the label.<br>Want a Zuli sunscreen for your skin type?",
-      "☀️ <b>Sunscreen kaise lagayein:</b><br>1. Subah routine ka last step.<br>2. Face + neck ke liye do finger-length.<br>3. Bahar ho toh har 2 ghante mein dobara.<br>Apni skin ke liye Zuli sunscreen dikhau?",
+      "<b>☀️ Sunscreen — 3 simple rules:</b><br>• <b>When:</b> Last step of morning skincare (before makeup)<br>• <b>How much:</b> 2 finger-lengths for face + neck<br>• <b>Reapply:</b> Every 2–3 hrs in sun/sweat (check label)",
+      "<b>☀️ Sunscreen — 3 simple rules:</b><br>• <b>Kab:</b> Subah skincare ka last step (makeup se pehle)<br>• <b>Kitna:</b> Face + neck ke liye 2 finger-length<br>• <b>Dobara:</b> Dhoop mein har 2–3 ghante mein lagayein",
     );
   if (q.includes("serum"))
     return L(
-      "💧 <b>How to use a serum:</b><br>1. Cleanse & pat dry.<br>2. 2–3 drops, press into skin.<br>3. Moisturise (and SPF in AM).<br>Tell me your concern and I'll match a Zuli serum!",
-      "💧 <b>Serum kaise use karein:</b><br>1. Face saaf karke thoda dry karo.<br>2. 2–3 boond, gently press karo.<br>3. Upar se moisturizer (subah SPF).<br>Apna concern batao, Zuli serum match kar deti hoon!",
+      "<b>💧 Serum — 3 simple steps:</b><br>• <b>1. Cleanse:</b> Wash face & pat slightly damp<br>• <b>2. Apply:</b> 2–3 drops pressed gently (don't rub hard)<br>• <b>3. Seal:</b> Moisturizer + AM sunscreen",
+      "<b>💧 Serum — 3 simple steps:</b><br>• <b>1. Cleanse:</b> Face dho kar halka geela rakhein<br>• <b>2. Lagayein:</b> 2–3 boond gently press karein<br>• <b>3. Seal:</b> Upar moisturizer + subah SPF",
     );
   return howToGeneric();
 }
 function howToGeneric() {
   return L(
-    "Simple order for any routine: <b>cleanse → treat (serum) → moisturise → sunscreen (AM)</b>. Tell me the product and I'll give exact steps! ✨",
-    "Kisi bhi routine ka simple order: <b>cleanse → treat (serum) → moisturise → sunscreen (subah)</b>. Product batao, exact steps de deti hoon! ✨",
+    "<b>✨ Easy 4-step order:</b><br>• <b>1. Cleanse:</b> Facewash<br>• <b>2. Treat:</b> Serum (optional)<br>• <b>3. Hydrate:</b> Moisturizer<br>• <b>4. Protect:</b> Sunscreen (morning only)",
+    "<b>✨ Easy 4-step order:</b><br>• <b>1. Cleanse:</b> Facewash<br>• <b>2. Treat:</b> Serum (optional)<br>• <b>3. Hydrate:</b> Moisturizer<br>• <b>4. Protect:</b> Sunscreen (sirf subah)",
   );
 }
 
@@ -509,6 +508,6 @@ QCHIPS.forEach((c) => {
 });
 setTimeout(() => {
   addDia(
-    "Hi! Main <b>Dia</b> hoon, your ZULI Beauty Guide. 🤎 Products, routines, ya beauty concern — kahan se shuru karein?",
+    "Hi, I’m <b>Dia</b>. Tell me what you’re looking for, or choose a suggestion below to get started.",
   );
 }, 300);

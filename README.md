@@ -1,7 +1,7 @@
 # DIA 2.0 — Digital Intelligence Assistant
 ## ZULI Beauty Guide · Chocolate Luxe
 
-An incremental upgrade of the supplied DIA project. The original character, interface structure, theme switch, voice components, shade exploration, website widget and PWA remain. Search is now shared, security hardened, and shopping states honest.
+A mobile-first visual refresh of the supplied DIA project, using the existing Chocolate Luxe palette as a starting point. The welcome, standalone chat, composer, suggestions, tools, product cards and light theme have been polished; the separate website widget retains its original styling. The original character, interface structure, theme switch, voice components, shade exploration, website widget and PWA remain. Search is now shared, security hardened, and shopping states honest.
 
 ## Quick start
 Requires Node.js 20+ and npm.
