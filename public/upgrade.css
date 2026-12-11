@@ -60,6 +60,9 @@ body {
 #secondaryTools .callbtn {
   width: auto;
   min-width: 44px;
+  border-radius: 8px;
+  font-size: 14px;
+  gap: 6px;
 }
 .tool-note {
   font-size: 14px;
@@ -426,6 +429,18 @@ body.light .inputbar input::placeholder {
 #themeBtn {
   min-width: 44px;
   min-height: 44px;
+}
+.cp-lang {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 184, 119, 0.45);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }
 .cp-end,
 .cp-cam {

@@ -22,11 +22,33 @@
   let greeted = false,
     busy = false,
     started = false,
+    autoSpeak = false,
     lastCat = null,
     lastIds = [],
     lastProducts = [];
   const els = {};
   let history = [];
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const synth = window.speechSynthesis;
+  function speakReply(html) {
+    if (!autoSpeak || !synth) return;
+    try {
+      synth.cancel();
+      const tmp = document.createElement("div");
+      tmp.innerHTML = html;
+      tmp.querySelectorAll(".dia-struct,.dia-cmp,.dia-fb").forEach((n) => n.remove());
+      const txt = (tmp.textContent || "")
+        .replace(/₹\s*(\d[\d,]*)/g, "$1 rupees ")
+        .replace(/\bSPF\s*(\d+\+?)/gi, (_, n) => "S P F " + n.replace("+", " plus"))
+        .trim();
+      if (!txt) return;
+      const u = new SpeechSynthesisUtterance(txt.slice(0, 420));
+      const hi = /[\u0900-\u097F]|\b(hai|hain|karo|karein|lagao|subah|raat|aapko|meri|mera|nahi|haan)\b/i.test(txt);
+      u.lang = hi ? "hi-IN" : "en-IN";
+      u.rate = 0.99;
+      synth.speak(u);
+    } catch {}
+  }
   const SESSION_KEY = "diaWidgetSessionV1";
   let transcript = [];
   function saveSession() {
@@ -138,7 +160,12 @@
       "@keyframes diaBounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}\n" +
       ".dia-note{font-size:11px;color:#74665f;text-align:center;padding:4px 12px 6px;background:#fffdfa}\n" +
       ".dia-clr{margin-left:auto;background:transparent;border:1px solid #dfd2c7;color:#38251f;border-radius:999px;padding:0 10px;height:36px;font-size:12px;font-weight:600;cursor:pointer}\n" +
-      ".dia-clr:hover{background:#f0e8df;border-color:#C08A4A}\n" +
+      ".dia-clr:hover,.dia-spk:hover,.dia-mic:hover{background:#f0e8df;border-color:#C08A4A}\n" +
+      ".dia-spk{margin-left:auto;background:#fffdfa;border:1px solid #dfd2c7;color:#38251f;width:36px;height:36px;border-radius:50%;font-size:15px;cursor:pointer;display:none;align-items:center;justify-content:center}\n" +
+      ".dia-spk.on{background:#38251f;color:#fcf9f5;border-color:#38251f}\n" +
+      ".dia-clr.has-spk{margin-left:6px}\n" +
+      ".dia-mic{background:#f6ece1;border:1px solid #dfd2c7;color:#38251f;width:44px;height:44px;border-radius:10px;font-size:17px;cursor:pointer;flex:none;display:none;align-items:center;justify-content:center}\n" +
+      ".dia-mic.listening{background:#c84b4b;color:#fff;border-color:#c84b4b}\n" +
       ".dia-x{margin-left:6px}\n" +
       ".dia-struct{background:#fffdfa;border:1px solid #dfd2c7;border-radius:12px;padding:10px;margin:8px 0 4px}\n" +
       ".dia-struct-hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;color:#38251f;margin-bottom:6px}\n" +
@@ -181,6 +208,7 @@
       '<div class="dia-head">' +
       '<span class="dia-orb">\u2728</span>' +
       '<div><h4>Dia</h4><p><span class="dot"></span>ZULI Beauty Advisor</p></div>' +
+      '<button class="dia-spk" id="diaSpeak" type="button" aria-label="Toggle voice replies" aria-pressed="false">\uD83D\uDD07</button>' +
       '<button class="dia-clr" type="button" aria-label="New chat">New</button>' +
       '<button class="dia-x" aria-label="Close">\u00D7</button>' +
       "</div>" +
@@ -188,6 +216,7 @@
       '<div class="dia-note">Dia gives friendly product suggestions \u00B7 not medical advice</div>' +
       '<div class="dia-foot">' +
       '<input id="diaInput" type="text" aria-label="Message Dia" maxlength="3000" placeholder="Ask e.g. best facewash for oily skin" autocomplete="off">' +
+      '<button class="dia-mic" id="diaMic" type="button" aria-label="Voice input" aria-pressed="false">\uD83C\uDFA4</button>' +
       '<button class="dia-send" id="diaSend" aria-label="Send">\u2191</button>' +
       "</div>";
     document.body.appendChild(panel);
@@ -202,13 +231,84 @@
       if (e.key === "Escape") close();
     });
     panel.querySelector(".dia-x").addEventListener("click", close);
-    panel.querySelector(".dia-clr").addEventListener("click", function () {
+    const spkBtn = panel.querySelector("#diaSpeak");
+    const clrBtn = panel.querySelector(".dia-clr");
+    if (synth && spkBtn) {
+      spkBtn.style.display = "flex";
+      clrBtn.classList.add("has-spk");
+      spkBtn.addEventListener("click", function () {
+        autoSpeak = !autoSpeak;
+        spkBtn.classList.toggle("on", autoSpeak);
+        spkBtn.setAttribute("aria-pressed", String(autoSpeak));
+        spkBtn.textContent = autoSpeak ? "\uD83D\uDD0A" : "\uD83D\uDD07";
+        if (!autoSpeak) {
+          try {
+            synth.cancel();
+          } catch {}
+        }
+      });
+    }
+    const micBtn = panel.querySelector("#diaMic");
+    if (SR && micBtn) {
+      micBtn.style.display = "flex";
+      let wRec = null,
+        wListening = false;
+      micBtn.addEventListener("click", function () {
+        if (wListening && wRec) {
+          try {
+            wRec.stop();
+          } catch {}
+          return;
+        }
+        try {
+          wRec = new SR();
+          wRec.lang = "en-IN";
+          wRec.interimResults = true;
+          wRec.maxAlternatives = 1;
+          wRec.onstart = function () {
+            wListening = true;
+            micBtn.classList.add("listening");
+            micBtn.setAttribute("aria-pressed", "true");
+          };
+          wRec.onend = function () {
+            wListening = false;
+            micBtn.classList.remove("listening");
+            micBtn.setAttribute("aria-pressed", "false");
+          };
+          wRec.onerror = function (ev) {
+            wListening = false;
+            micBtn.classList.remove("listening");
+            micBtn.setAttribute("aria-pressed", "false");
+            if (ev.error === "not-allowed") addMsg("Microphone permission was denied. You can type instead.", "bot", true);
+          };
+          wRec.onresult = function (ev) {
+            let fin = "",
+              intm = "";
+            for (let i = ev.resultIndex; i < ev.results.length; i++) {
+              const r = ev.results[i];
+              if (r.isFinal) fin += r[0].transcript;
+              else intm += r[0].transcript;
+            }
+            if (fin || intm) els.input.value = (fin || intm).trim();
+            if (fin.trim()) {
+              try {
+                wRec.stop();
+              } catch {}
+              submit();
+            }
+          };
+          wRec.start();
+        } catch {}
+      });
+    }
+    clrBtn.addEventListener("click", function () {
       history = [];
       transcript = [];
       lastCat = null;
       lastIds = [];
       lastProducts = [];
       try {
+        synth?.cancel();
         sessionStorage.removeItem(SESSION_KEY);
       } catch {}
       els.body.innerHTML = "";
@@ -244,6 +344,9 @@
     }, 200);
   }
   function close() {
+    try {
+      synth?.cancel();
+    } catch {}
     els.panel.classList.remove("open");
     els.fab.style.display = "flex";
     els.fab.focus();
@@ -262,6 +365,7 @@
     if (!skipRecord) {
       transcript.push({ who: who === "user" ? "user" : "bot", html });
       saveSession();
+      if (who !== "user") speakReply(html);
     }
     return d;
   }

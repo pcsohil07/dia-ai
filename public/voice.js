@@ -1,22 +1,58 @@
-/* DIA-TALK-V3 */
+/* DIA-TALK-V4 */
 (function () {
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var synth = window.speechSynthesis;
   var callBtn = document.getElementById("callBtn");
   if (!callBtn) return;
-  if (!SR || !synth) {
+
+  var liveOn = false,
+    autoSpeak = false,
+    rec = null,
+    recPaused = false,
+    speaking = false,
+    restartTimer = null,
+    resumeTimer = null,
+    speechQueue = [],
+    streamSpokenLen = 0,
+    streamSpeakingActive = false,
+    cachedVoices = [],
+    voiceLangMode = "auto",
+    curSpeech = "";
+
+  try {
+    autoSpeak = localStorage.getItem("diaAutoSpeak") === "true";
+    var savedLang = localStorage.getItem("diaVoiceLang");
+    if (savedLang === "auto" || savedLang === "en-IN" || savedLang === "hi-IN") {
+      voiceLangMode = savedLang;
+    }
+  } catch (e) {}
+
+  if (!synth) {
     callBtn.style.display = "none";
     return;
   }
-  callBtn.style.display = "flex";
+  if (!SR) {
+    callBtn.style.display = "none";
+  } else {
+    callBtn.style.display = "flex";
+    callBtn.textContent = "📞 Live talk";
+  }
 
-  var liveOn = false,
-    rec = null,
-    speaking = false,
-    restartTimer = null,
-    curSpeech = "";
+  function refreshVoices() {
+    try {
+      cachedVoices = synth.getVoices() || [];
+    } catch (e) {
+      cachedVoices = [];
+    }
+  }
+  refreshVoices();
+  if (synth.onvoiceschanged !== undefined) {
+    synth.onvoiceschanged = refreshVoices;
+  }
 
   function isHindi() {
+    if (voiceLangMode === "hi-IN") return true;
+    if (voiceLangMode === "en-IN") return false;
     try {
       return typeof SESSION !== "undefined" && SESSION.lang === "hi";
     } catch (e) {
@@ -86,22 +122,24 @@
 
   function formatForSpeech(s) {
     return String(s || "")
+      .replace(/https?:\/\/\S+/gi, "")
       .replace(/₹\s*(\d[\d,]*)/g, "$1 rupees ")
       .replace(/\bSPF\s*(\d+\+?)/gi, function (_, n) {
         return "S P F " + n.replace("+", " plus");
       })
+      .replace(/\bLakm[eé]\b/gi, "Lakme")
       .replace(/\bAM\s*\/\s*PM\b/gi, "morning and night")
       .replace(/\bAM\b/g, "morning")
       .replace(/\bPM\b/g, "night")
       .replace(/\s*→\s*/g, ", then ")
-      .replace(/[•·]/g, ", ")
+      .replace(/[•·]/g, ". ")
       .replace(/[*#_`]/g, "")
       .replace(/:/g, ", ");
   }
 
   function looksHinglish(s) {
     if (/[\u0900-\u097F]/.test(s)) return true;
-    return /\b(hai|hain|karo|karein|lagao|lagayein|subah|raat|aap|aapko|tum|meri|mera|ke|ki|mein|nahi|haan|rakhein|dhoop|dikhao|chahiye|baad)\b/i.test(
+    return /\b(hai|hain|karo|karein|lagao|lagayein|subah|raat|aap|aapko|tum|meri|mera|ke|ki|mein|nahi|haan|rakhein|dhoop|dikhao|chahiye|baad|hoon|kya|kaise|accha|sasta)\b/i.test(
       s || "",
     );
   }
@@ -111,16 +149,18 @@
   }
 
   function pickVoice(hi) {
-    var vs = synth.getVoices() || [];
+    if (!cachedVoices.length) refreshVoices();
+    var vs = cachedVoices;
     var w = hi ? "hi" : "en";
     function score(v) {
       var l = (v.lang || "").toLowerCase();
       var n = (v.name || "").toLowerCase();
       var s = 0;
-      if (l.indexOf(w + "-in") >= 0) s += 40;
+      if (l.indexOf(w + "-in") >= 0) s += 45;
+      else if (l.indexOf("en-in") >= 0) s += 24;
       else if (l.indexOf(w) === 0) s += 18;
       if (n.indexOf("google") >= 0) s += 16;
-      if (n.indexOf("natural") >= 0 || n.indexOf("neural") >= 0) s += 14;
+      if (n.indexOf("natural") >= 0 || n.indexOf("neural") >= 0) s += 15;
       if (n.indexOf("female") >= 0 || n.indexOf("woman") >= 0) s += 8;
       var nm = [
         "heera",
@@ -133,6 +173,7 @@
         "zira",
         "isha",
         "raveena",
+        "lekha",
       ];
       for (var i = 0; i < nm.length; i++) {
         if (n.indexOf(nm[i]) >= 0) s += 9;
@@ -172,43 +213,118 @@
       );
     } catch (e) {}
   }
-  function stopSpeaking() {
+
+  function pauseRecForSpeech() {
+    clearTimeout(resumeTimer);
+    if (!liveOn || !rec || recPaused) return;
+    recPaused = true;
     try {
-      synth.cancel();
+      rec.onend = null;
+      rec.onerror = null;
+      rec.abort();
     } catch (e) {}
-    speaking = false;
   }
 
-  function speak(text) {
-    text = clean(text);
-    if (!text) return;
-    try {
-      synth.cancel();
-    } catch (e) {}
-    var u = new SpeechSynthesisUtterance(text);
-    var hi = looksHinglish(text) || isHindi();
+  function resumeRecAfterSpeech() {
+    clearTimeout(resumeTimer);
+    if (!liveOn) {
+      recPaused = false;
+      return;
+    }
+    resumeTimer = setTimeout(function () {
+      recPaused = false;
+      if (liveOn && !speaking) {
+        voiceEvent("listen");
+        startRec();
+      }
+    }, 260);
+  }
+
+  function splitSentences(text) {
+    var raw = String(text || "").split(/(?<=[.!?।])\s+/);
+    var out = [];
+    for (var i = 0; i < raw.length; i++) {
+      var part = squash(raw[i]);
+      if (!part) continue;
+      if (part.length <= 165) {
+        out.push(part);
+      } else {
+        var sub = part.split(/,\s+/);
+        var buf = "";
+        for (var j = 0; j < sub.length; j++) {
+          if ((buf + ", " + sub[j]).length > 165 && buf) {
+            out.push(buf);
+            buf = sub[j];
+          } else {
+            buf = buf ? buf + ", " + sub[j] : sub[j];
+          }
+        }
+        if (buf) out.push(buf);
+      }
+    }
+    return out;
+  }
+
+  function pumpQueue() {
+    if (speaking || !speechQueue.length) {
+      if (!speaking && !speechQueue.length && liveOn) {
+        resumeRecAfterSpeech();
+      }
+      return;
+    }
+    var chunk = speechQueue.shift();
+    if (!chunk) {
+      pumpQueue();
+      return;
+    }
+    pauseRecForSpeech();
+    var u = new SpeechSynthesisUtterance(chunk);
+    var hi = voiceLangMode === "hi-IN" ? true : voiceLangMode === "en-IN" ? false : looksHinglish(chunk) || isHindi();
     var v = pickVoice(hi);
     if (v) u.voice = v;
     u.lang = hi ? "hi-IN" : "en-IN";
-    u.rate = 0.98;
+    u.rate = 0.99;
     u.pitch = 1.03;
     u.volume = 1;
-    curSpeech = text.toLowerCase();
+    curSpeech = chunk.toLowerCase();
     speaking = true;
     voiceEvent("speak");
     u.onend = function () {
       speaking = false;
-      if (liveOn) voiceEvent("listen");
+      pumpQueue();
     };
     u.onerror = function () {
       speaking = false;
-      if (liveOn) voiceEvent("listen");
+      pumpQueue();
     };
     try {
       synth.speak(u);
     } catch (e) {
       speaking = false;
+      pumpQueue();
     }
+  }
+
+  function stopSpeaking() {
+    speechQueue = [];
+    try {
+      synth.cancel();
+    } catch (e) {}
+    speaking = false;
+    streamSpeakingActive = false;
+  }
+
+  function enqueueSpeech(text, interrupt) {
+    var cleaned = clean(text);
+    if (!cleaned) return;
+    if (interrupt) stopSpeaking();
+    var chunks = splitSentences(cleaned);
+    for (var i = 0; i < chunks.length; i++) speechQueue.push(chunks[i]);
+    pumpQueue();
+  }
+
+  function speak(text) {
+    enqueueSpeech(text, true);
   }
 
   var SELFIE_KW = [
@@ -270,12 +386,12 @@
     for (var i = 0; i < words.length; i++) {
       if (curSpeech.indexOf(words[i]) >= 0) hit++;
     }
-    return hit / words.length >= 0.6;
+    return hit / words.length >= 0.5;
   }
 
   var restarts = 0;
   function startRec() {
-    if (!liveOn) return;
+    if (!SR || !liveOn || recPaused || speaking) return;
     try {
       if (rec) {
         rec.onend = null;
@@ -288,7 +404,7 @@
       rec.continuous = true;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
-      rec.lang = isHindi() ? "hi-IN" : "en-IN";
+      rec.lang = voiceLangMode === "auto" ? (isHindi() ? "hi-IN" : "en-IN") : voiceLangMode;
       rec.onresult = function (ev) {
         restarts = 0;
         var interim = "",
@@ -297,13 +413,6 @@
           var r = ev.results[i];
           if (r.isFinal) finalT += r[0].transcript;
           else interim += r[0].transcript;
-        }
-        if (speaking) {
-          var probe = squash(finalT || interim || "");
-          if (probe.length >= 3 && !isEcho(probe)) {
-            stopSpeaking();
-            voiceEvent("listen");
-          }
         }
         var heard = squash(finalT || interim || "");
         if (heard && !isEcho(heard)) {
@@ -316,24 +425,25 @@
         }
       };
       rec.onerror = function (ev) {
+        if (ev.error === "no-speech" || ev.error === "aborted") return;
         endCall();
         window.DiaApp?.notice(
-          ev.error === "not-allowed"
+          ev.error === "not-allowed" || ev.error === "service-not-allowed"
             ? "Microphone permission was denied. You can type instead."
             : "Voice connection stopped. You can type instead.",
         );
       };
       rec.onend = function () {
-        if (liveOn) {
-          if (++restarts > 5) {
+        if (liveOn && !recPaused && !speaking) {
+          if (++restarts > 12) {
             endCall();
             window.DiaApp?.notice(
-              "Voice paused after repeated interruptions. You can restart it or keep typing.",
+              "Voice paused after idle silence. Tap Live talk to resume.",
             );
             return;
           }
           clearTimeout(restartTimer);
-          restartTimer = setTimeout(startRec, 500);
+          restartTimer = setTimeout(startRec, 400);
         }
       };
       rec.start();
@@ -346,7 +456,7 @@
   var chatEl = document.getElementById("chat");
   if (chatEl) {
     new MutationObserver(function (muts) {
-      if (!liveOn) return;
+      if (!liveOn && !autoSpeak) return;
       for (var j = 0; j < muts.length; j++) {
         var an = muts[j].addedNodes;
         if (!an) continue;
@@ -358,7 +468,8 @@
             n.classList.contains("row") &&
             n.classList.contains("dia") &&
             n.id !== "typing" &&
-            !n.dataset.streaming
+            !n.dataset.streaming &&
+            !n.dataset.voiceSkip
           ) {
             var b = n.querySelector(".bubble");
             var txt = b ? stripHtml(b.innerHTML) : "";
@@ -368,30 +479,61 @@
       }
     }).observe(chatEl, { childList: true });
   }
+
+  document.addEventListener("diaStreamStart", function () {
+    streamSpokenLen = 0;
+    streamSpeakingActive = !!(liveOn || autoSpeak);
+    if (streamSpeakingActive) stopSpeaking();
+  });
+
+  document.addEventListener("diaStreamDelta", function (e) {
+    if (!liveOn && !autoSpeak) return;
+    var full = String(e.detail?.text || "");
+    if (full.length <= streamSpokenLen) return;
+    var pending = full.slice(streamSpokenLen);
+    var m = pending.match(/^([\s\S]*?[.!?।\n]+)\s+/);
+    if (m) {
+      streamSpokenLen += m[0].length;
+      streamSpeakingActive = true;
+      enqueueSpeech(m[1], false);
+    }
+  });
+
   document.addEventListener("diaReplyReady", function (e) {
-    if (!liveOn) return;
+    if (!liveOn && !autoSpeak) return;
+    var rawText = e.detail?.text ? String(e.detail.text) : "";
+    if (e.detail?.streamed && rawText) {
+      var tail = rawText.slice(streamSpokenLen);
+      streamSpokenLen = rawText.length;
+      if (squash(tail)) enqueueSpeech(tail, false);
+      streamSpeakingActive = false;
+      return;
+    }
     var txt = e.detail && e.detail.html ? stripHtml(e.detail.html) : "";
     if (txt) speak(txt);
   });
 
   function startCall() {
+    if (!SR) return window.DiaApp?.notice("Live microphone is unsupported on this browser.");
     restarts = 0;
+    recPaused = false;
     liveOn = true;
     callBtn.classList.add("live");
-    callBtn.textContent = "⏹";
+    callBtn.textContent = "⏹ End talk";
     voiceEvent("listen");
-    startRec();
     speak(
       isHindi()
-        ? "Namaste! Main Dia hoon. Boliye, aur haan, beech me kabhi bhi tok sakte ho."
-        : "Hi! I am Dia. Go ahead, and you can interrupt me anytime.",
+        ? "Namaste! Main Dia hoon. Boliye, kaise help karun?"
+        : "Hi! I am Dia. Go ahead, how can I help?",
     );
   }
   function endCall() {
     liveOn = false;
+    recPaused = false;
     callBtn.classList.remove("live", "listening");
-    callBtn.textContent = "📞";
+    if (SR) callBtn.textContent = "📞 Live talk";
     clearTimeout(restartTimer);
+    clearTimeout(resumeTimer);
     try {
       rec && rec.abort();
     } catch (e) {}
@@ -414,16 +556,42 @@
   window.diaVoiceLive = function () {
     return liveOn;
   };
+  window.diaAutoSpeak = function (next) {
+    if (typeof next === "boolean") {
+      autoSpeak = next;
+      try {
+        localStorage.setItem("diaAutoSpeak", String(autoSpeak));
+      } catch (e) {}
+      if (!autoSpeak && !liveOn) stopSpeaking();
+    }
+    return autoSpeak;
+  };
+  window.diaVoiceGetLang = function () {
+    return voiceLangMode;
+  };
+  window.diaVoiceCycleLang = function () {
+    voiceLangMode = voiceLangMode === "auto" ? "en-IN" : voiceLangMode === "en-IN" ? "hi-IN" : "auto";
+    try {
+      localStorage.setItem("diaVoiceLang", voiceLangMode);
+    } catch (e) {}
+    if (liveOn && !speaking) {
+      try {
+        rec && rec.abort();
+      } catch (e) {}
+      startRec();
+    }
+    return voiceLangMode;
+  };
   window.diaVoiceStop = function () {
     stopSpeaking();
-    voiceEvent("listen");
+    if (liveOn) {
+      resumeRecAfterSpeech();
+      voiceEvent("listen");
+    }
   };
   window.diaVoiceEnd = endCall;
   window.addEventListener("pagehide", endCall);
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) endCall();
   });
-  if (synth.onvoiceschanged !== undefined) {
-    synth.onvoiceschanged = function () {};
-  }
 })();

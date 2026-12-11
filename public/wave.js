@@ -1,13 +1,18 @@
-/* DIA-WAVE-V2 */
+/* DIA-WAVE-V3 */
 (function () {
   var callBtn = document.getElementById("callBtn");
   if (!callBtn) return;
   var panel = document.createElement("div");
   panel.className = "callpanel";
+  var curLang = typeof window.diaVoiceGetLang === "function" ? window.diaVoiceGetLang() : "auto";
+  var langLabel = curLang === "en-IN" ? "EN" : curLang === "hi-IN" ? "HI" : "Auto";
   panel.innerHTML =
-    '<div class="cp-orb">✨</div><div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="cp-status">Live</div><button class="cp-cam" aria-label="Analyze selfie">📸</button><button class="cp-end" aria-label="End call">✕</button>';
+    '<div class="cp-orb">✨</div><div class="wave" title="Tap to interrupt Dia and speak"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="cp-status">Live</div><button class="cp-lang" type="button" aria-label="Switch voice language">' +
+    langLabel +
+    '</button><button class="cp-cam" type="button" aria-label="Explore shades">📸</button><button class="cp-end" type="button" aria-label="End call">✕</button>';
   document.body.appendChild(panel);
   var status = panel.querySelector(".cp-status");
+  var langBtn = panel.querySelector(".cp-lang");
   function isHi() {
     try {
       return typeof SESSION !== "undefined" && SESSION.lang === "hi";
@@ -15,6 +20,19 @@
       return false;
     }
   }
+  langBtn.addEventListener("click", function () {
+    if (typeof window.diaVoiceCycleLang === "function") {
+      var next = window.diaVoiceCycleLang();
+      langBtn.textContent = next === "en-IN" ? "EN" : next === "hi-IN" ? "HI" : "Auto";
+      window.DiaApp?.notice(
+        next === "hi-IN"
+          ? "Voice set to Hindi (hi-IN)"
+          : next === "en-IN"
+            ? "Voice set to Hinglish / Indian English (en-IN)"
+            : "Voice set to Auto language",
+      );
+    }
+  });
   panel.querySelector(".cp-end").addEventListener("click", function () {
     try {
       callBtn.click();
@@ -46,7 +64,7 @@
     panel.classList.add("show");
     if (state === "speak") {
       panel.setAttribute("data-state", "speak");
-      status.textContent = isHi() ? "Dia bol rahi hai…" : "Dia speaking…";
+      status.textContent = isHi() ? "Dia bol rahi hai… (tap wave)" : "Dia speaking… (tap wave)";
     } else {
       panel.setAttribute("data-state", "listen");
       status.textContent = isHi() ? "Sun rahi hoon…" : "Listening…";

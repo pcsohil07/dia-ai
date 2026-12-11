@@ -1050,6 +1050,12 @@
   }
   async function respond(text) {
     const q = text.toLowerCase().trim();
+    SESSION.lang =
+      profile.confirmed && profile.languagePreference
+        ? profile.languagePreference === "en"
+          ? "en"
+          : "hi"
+        : detectLang(q);
     if (
       !aiReady ||
       /^(find a product|help with a beauty concern|build a routine|analyze my skin|analyse my skin)$/.test(
@@ -1092,6 +1098,7 @@
       let body;
       if (ctype.includes("text/event-stream") && r.body) {
         t.remove();
+        document.dispatchEvent(new CustomEvent("diaStreamStart"));
         streamRow = el(
           '<div class="row dia" data-streaming="1"><div class="mini" aria-hidden="true">D</div><div class="bubble"><div class="stream-status">Dia is thinking…</div><div class="stream-text"></div></div></div>',
         );
@@ -1120,6 +1127,7 @@
               if (statusEl) statusEl.style.display = "none";
               accText += data.text || "";
               textEl.innerHTML = md(accText);
+              document.dispatchEvent(new CustomEvent("diaStreamDelta", { detail: { text: accText } }));
               scrollDown();
             } else if (ev === "done") donePayload = data;
             else if (ev === "error") throw Error(data.error || "Stream error");
@@ -1152,7 +1160,11 @@
         sessionLog.push({ who: "dia", html, productIds: ps.map((p) => p.id) });
         saveSessionChat();
         scrollDown();
-        document.dispatchEvent(new CustomEvent("diaReplyReady", { detail: { html: bubble.innerHTML } }));
+        document.dispatchEvent(
+          new CustomEvent("diaReplyReady", {
+            detail: { html: bubble.innerHTML, text: reply, streamed: true },
+          }),
+        );
       } else {
         addDia(html, ps);
         const bubble = document.querySelector("#chat .row:last-child .bubble");
@@ -1481,6 +1493,17 @@
   }, "clearChatBtn");
   button("Stop speaking", () => window.diaVoiceStop?.());
   button("End voice", () => window.diaVoiceEnd?.());
+  if ("speechSynthesis" in window) {
+    const speakLabel = () => (window.diaAutoSpeak?.() ? "🔊 Auto-speak: On" : "🔇 Auto-speak: Off");
+    const sb = button(speakLabel(), () => {
+      const next = !(window.diaAutoSpeak?.() === true);
+      window.diaAutoSpeak?.(next);
+      sb.textContent = speakLabel();
+      sb.setAttribute("aria-pressed", String(next));
+      notice(next ? "Dia will read replies aloud." : "Auto-speak muted.");
+    }, "speakToggleBtn");
+    sb.setAttribute("aria-pressed", String(window.diaAutoSpeak?.() === true));
+  }
   const privacy = document.createElement("p");
   privacy.className = "tool-note";
   privacy.textContent =
@@ -1536,6 +1559,8 @@
             ? entry.productIds.map((id) => PRODUCTS.find((p) => String(p.id) === String(id))).filter(Boolean)
             : [];
           origAddDia(entry.html || "", ps);
+          const restoredRow = document.querySelector("#chat .row:last-child");
+          if (restoredRow) restoredRow.dataset.voiceSkip = "1";
         }
       }
       restoringSession = false;
