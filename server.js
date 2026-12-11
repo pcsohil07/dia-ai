@@ -1,9 +1,25 @@
 // DIA 2.0 — same Express stack and compatible /chat contract.
+import fs from "node:fs";
 import OpenAI from "openai";
 import { createApp } from "./lib/app.js";
+try {
+  if (fs.existsSync(".env") && process.env.NODE_ENV !== "test") process.loadEnvFile?.();
+} catch {}
 const positive = (v, d) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : d);
 const port = positive(process.env.PORT, 3000);
 const model = process.env.AI_MODEL || "llama-3.3-70b-versatile";
+const renderOrigin = (process.env.RENDER_EXTERNAL_URL || "").trim().replace(/\/+$/, "");
+const rawOrigins =
+  process.env.ALLOWED_ORIGINS || `http://localhost:${port},http://127.0.0.1:${port}`;
+const allowedOrigins = [
+  ...new Set(
+    rawOrigins
+      .split(",")
+      .concat(renderOrigin ? [renderOrigin] : [])
+      .map((x) => x.trim().replace(/\/+$/, ""))
+      .filter(Boolean),
+  ),
+];
 const client = process.env.AI_API_KEY
   ? new OpenAI({
       apiKey: process.env.AI_API_KEY,
@@ -16,17 +32,19 @@ const app = createApp({
   provider: client
     ? ({ messages, tools, signal }) =>
         client.chat.completions.create(
-          { model, messages, tools, temperature: 0.4, max_tokens: 1200 },
+          { model, messages, tools, temperature: 0.35, max_tokens: 450 },
+          { signal },
+        )
+    : null,
+  providerStream: client
+    ? ({ messages, tools, signal }) =>
+        client.chat.completions.create(
+          { model, messages, tools, temperature: 0.35, max_tokens: 450, stream: true },
           { signal },
         )
     : null,
   config: {
-    allowedOrigins: (
-      process.env.ALLOWED_ORIGINS || `http://localhost:${port},http://127.0.0.1:${port}`
-    )
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean),
+    allowedOrigins,
     rateLimit: positive(process.env.AI_RATE_LIMIT, 20),
     rateWindowMs: positive(process.env.RATE_WINDOW_MS, 60000),
     deadlineMs: positive(process.env.REQUEST_DEADLINE_MS, 20000),

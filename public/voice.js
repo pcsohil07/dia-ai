@@ -84,8 +84,30 @@
     return out;
   }
 
+  function formatForSpeech(s) {
+    return String(s || "")
+      .replace(/₹\s*(\d[\d,]*)/g, "$1 rupees ")
+      .replace(/\bSPF\s*(\d+\+?)/gi, function (_, n) {
+        return "S P F " + n.replace("+", " plus");
+      })
+      .replace(/\bAM\s*\/\s*PM\b/gi, "morning and night")
+      .replace(/\bAM\b/g, "morning")
+      .replace(/\bPM\b/g, "night")
+      .replace(/\s*→\s*/g, ", then ")
+      .replace(/[•·]/g, ", ")
+      .replace(/[*#_`]/g, "")
+      .replace(/:/g, ", ");
+  }
+
+  function looksHinglish(s) {
+    if (/[\u0900-\u097F]/.test(s)) return true;
+    return /\b(hai|hain|karo|karein|lagao|lagayein|subah|raat|aap|aapko|tum|meri|mera|ke|ki|mein|nahi|haan|rakhein|dhoop|dikhao|chahiye|baad)\b/i.test(
+      s || "",
+    );
+  }
+
   function clean(s) {
-    return squash(stripEmoji(s || ""));
+    return squash(stripEmoji(formatForSpeech(s || "")));
   }
 
   function pickVoice(hi) {
@@ -133,7 +155,9 @@
     var d = document.createElement("div");
     d.innerHTML = h;
     Array.prototype.forEach.call(
-      d.querySelectorAll(".cards,.skin-report,.opts,.card,.shade-row,.shade-hd"),
+      d.querySelectorAll(
+        ".cards,.skin-report,.opts,.card,.shade-row,.shade-hd,.structured-card,.feedback,.consent-bar,.followups,.stream-status",
+      ),
       function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
       },
@@ -162,12 +186,12 @@
       synth.cancel();
     } catch (e) {}
     var u = new SpeechSynthesisUtterance(text);
-    var hi = isHindi();
+    var hi = looksHinglish(text) || isHindi();
     var v = pickVoice(hi);
     if (v) u.voice = v;
     u.lang = hi ? "hi-IN" : "en-IN";
-    u.rate = 1.0;
-    u.pitch = 1.05;
+    u.rate = 0.98;
+    u.pitch = 1.03;
     u.volume = 1;
     curSpeech = text.toLowerCase();
     speaking = true;
@@ -281,6 +305,12 @@
             voiceEvent("listen");
           }
         }
+        var heard = squash(finalT || interim || "");
+        if (heard && !isEcho(heard)) {
+          try {
+            document.dispatchEvent(new CustomEvent("diaVoiceHeard", { detail: { text: heard } }));
+          } catch (e) {}
+        }
         if (finalT && squash(finalT).length >= 2 && !isEcho(finalT)) {
           handleFinal(finalT);
         }
@@ -327,7 +357,8 @@
             n.classList &&
             n.classList.contains("row") &&
             n.classList.contains("dia") &&
-            n.id !== "typing"
+            n.id !== "typing" &&
+            !n.dataset.streaming
           ) {
             var b = n.querySelector(".bubble");
             var txt = b ? stripHtml(b.innerHTML) : "";
@@ -337,6 +368,11 @@
       }
     }).observe(chatEl, { childList: true });
   }
+  document.addEventListener("diaReplyReady", function (e) {
+    if (!liveOn) return;
+    var txt = e.detail && e.detail.html ? stripHtml(e.detail.html) : "";
+    if (txt) speak(txt);
+  });
 
   function startCall() {
     restarts = 0;

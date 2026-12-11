@@ -239,7 +239,24 @@
       "</div>" +
       chipRow(lips);
     var go = function () {
-      if (typeof addDia === "function") addDia(html, lipProducts);
+      if (typeof addDia === "function") {
+        var opts = [
+          {
+            label: hi
+              ? "✦ Save undertone (" + ut + ") to Dia"
+              : "✦ Save " + ut + " undertone to profile",
+            action: function () {
+              window.DiaApp?.setShadeProfile?.(ut, depth || "medium");
+              window.DiaApp?.notice?.(
+                hi
+                  ? "Undertone profile mein save ho gaya!"
+                  : "Saved " + ut + " undertone to your beauty profile.",
+              );
+            },
+          },
+        ];
+        addDia(html, lipProducts, { options: opts });
+      }
     };
     if (typeof diaRespond === "function") diaRespond(go);
     else go();

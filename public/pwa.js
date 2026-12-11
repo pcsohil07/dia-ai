@@ -47,7 +47,7 @@
   }
   function toastSafe(m) {
     try {
-      if (typeof window.toast === "function") window.toast(m);
+      if (window.DiaApp && typeof window.DiaApp.notice === "function") window.DiaApp.notice(m);
     } catch (e) {}
   }
 

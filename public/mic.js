@@ -48,6 +48,13 @@
         : "Voice input is unavailable. Please type instead.",
     );
   };
+  document.addEventListener("diaVoiceState", function (e) {
+    if (e.detail && e.detail.live && listening) {
+      try {
+        rec.abort();
+      } catch (err) {}
+    }
+  });
   rec.onresult = function (ev) {
     var t = "";
     try {
