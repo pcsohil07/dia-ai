@@ -218,11 +218,11 @@ test("vision routing selects vision models and converts multimodal user images f
   assert.equal(pool.visionSize, 2);
   const res = await pool.runVision(async (_c, e) => {
     calls.push(e.visionModel);
-    if (e.tier === 1) throw Object.assign(new Error("Vision unavailable"), { status: 404 });
+    if (e.kind === "gemini-native") throw Object.assign(new Error("Vision bad param"), { status: 400 });
     return e.visionModel;
   });
-  assert.equal(res, "gemini-2.5-flash");
-  assert.deepEqual(calls, ["qwen/qwen3.8-27b", "gemini-2.5-flash"]);
+  assert.equal(res, "qwen/qwen3.8-27b");
+  assert.deepEqual(calls, ["gemini-2.5-flash", "qwen/qwen3.8-27b"]);
 
   const greq = toGeminiRequest({
     messages: [
