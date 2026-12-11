@@ -3,6 +3,7 @@ import fs from "node:fs";
 import OpenAI, { toFile } from "openai";
 import { createApp } from "./lib/app.js";
 import { buildProviderTargets, createFailoverPool } from "./lib/ai-pool.js";
+import { createGeminiNativeClient } from "./lib/gemini-native.js";
 try {
   if (fs.existsSync(".env") && process.env.NODE_ENV !== "test") process.loadEnvFile?.();
 } catch {}
@@ -58,13 +59,32 @@ const pool = targets.length
   ? createFailoverPool({
       targets,
       cooldownMs: positive(process.env.AI_COOLDOWN_MS, 60000),
-      createClient: ({ apiKey, baseURL }) =>
-        new OpenAI({
+      createClient: ({ apiKey, baseURL, kind }) => {
+        if (kind === "gemini-native") {
+          return createGeminiNativeClient({ apiKey, timeout: perAttemptTimeoutMs });
+        }
+        const oai = new OpenAI({
           apiKey,
           baseURL,
           timeout: perAttemptTimeoutMs,
           maxRetries: 0,
-        }),
+        });
+        return {
+          createCompletion: ({ model, messages, tools, signal, stream }) =>
+            oai.chat.completions.create(
+              {
+                model,
+                messages,
+                tools,
+                temperature: 0.35,
+                max_tokens: 450,
+                ...(stream ? { stream: true } : {}),
+              },
+              { signal },
+            ),
+          transcribe: (params, opts) => oai.audio.transcriptions.create(params, opts),
+        };
+      },
       logger: (e) => console.warn(JSON.stringify(e)),
     })
   : null;
@@ -74,10 +94,7 @@ const app = createApp({
     ? ({ messages, tools, signal }) =>
         pool.runChat(
           (client, entry) =>
-            client.chat.completions.create(
-              { model: entry.model, messages, tools, temperature: 0.35, max_tokens: 450 },
-              { signal },
-            ),
+            client.createCompletion({ model: entry.model, messages, tools, signal, stream: false }),
           signal,
         )
     : null,
@@ -85,10 +102,7 @@ const app = createApp({
     ? ({ messages, tools, signal }) =>
         pool.runChat(
           (client, entry) =>
-            client.chat.completions.create(
-              { model: entry.model, messages, tools, temperature: 0.35, max_tokens: 450, stream: true },
-              { signal },
-            ),
+            client.createCompletion({ model: entry.model, messages, tools, signal, stream: true }),
           signal,
         )
     : null,
@@ -97,7 +111,7 @@ const app = createApp({
       ? ({ buffer, mimeType, ext, lang, signal }) =>
           pool.runTranscribe(async (client, entry) => {
             const file = await toFile(buffer, `voice.${ext}`, { type: mimeType });
-            const resp = await client.audio.transcriptions.create(
+            const resp = await client.transcribe(
               {
                 file,
                 model: entry.sttModel,

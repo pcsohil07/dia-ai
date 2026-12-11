@@ -779,6 +779,19 @@
       addMsg("Hi! Tell me a category, concern or budget.", "bot");
       return;
     }
+    if (/^(?:thanks|thank you|thx|ok|okay|theek hai|thik hai|धन्यवाद|शुक्रिया|ठीक है)[\s!?.।]*$/i.test(text.trim())) {
+      addMsg("Happy to help! Ask anytime for products, shades, or routines.", "bot");
+      return;
+    }
+    if (/^(?:yes|haan|haa|yeah|yup|sure|ji|हाँ|हां|जी|यस)(?:\s+(?:yes|haan|haa|ji|हाँ|हां|जी|यस))*[\s!?.।]*$/i.test(text.trim())) {
+      addMsg(
+        lastCat
+          ? `Sure! Tell me your budget for ${lastCat}, or tap "Show cheaper" below.`
+          : "Tell me a category, skin concern, or budget—e.g. 'facewash under ₹200'.",
+        "bot",
+      );
+      return;
+    }
     if (/(cod|cash on delivery|shipping|delivery|return|exchange|refund|track)/i.test(text)) {
       if (serverURL) {
         try {
@@ -865,7 +878,7 @@
     const t = typing();
     els.input.disabled = true;
     let controller = new AbortController(),
-      timer = setTimeout(() => controller.abort(), 22000);
+      timer = setTimeout(() => controller.abort(), 35000);
     try {
       await ready;
       if (!serverURL) {

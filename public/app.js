@@ -917,7 +917,7 @@
     if (SESSION.awaiting === "concern_detail") {
       const previous = SESSION.lastConcern;
       SESSION.awaiting = null;
-      if (/^(yes|haan|haa|yeah|yup)/.test(q) && SESSION.pendingQ === "acne") {
+      if (/^(yes|haan|haa|yeah|yup|जी|हाँ|हां|यस)/.test(q) && SESSION.pendingQ === "acne") {
         showProducts(
           engine.searchDetailed({
             query: "facewash",
@@ -930,7 +930,7 @@
         );
         return;
       }
-      if (/^(no|nahi|nah|nope)/.test(q) && previous) {
+      if (/^(no|nahi|nah|nope|नहीं|ना)/.test(q) && previous) {
         showProducts(
           engine.searchDetailed({
             query: "facewash",
@@ -950,6 +950,41 @@
         );
         return;
       }
+    }
+    if (/^(?:thanks|thank you|thx|ok|okay|theek hai|thik hai|धन्यवाद|शुक्रिया|ठीक है)[\s!?.।]*$/i.test(q)) {
+      addDia(
+        L(
+          "Happy to help! Tell me anytime if you need another product, shade match, or routine.",
+          "Khushi hui help karke! Jab bhi koi aur product, shade match ya routine chahiye ho, batao.",
+        ),
+      );
+      return;
+    }
+    if (/^(?:yes|haan|haa|yeah|yup|sure|ji|हाँ|हां|जी|यस)(?:\s+(?:yes|haan|haa|ji|हाँ|हां|जी|यस))*[\s!?.।]*$/i.test(q)) {
+      if (SESSION.lastCategory) {
+        addDia(
+          L(
+            `Sure! How should we continue with <b>${escape(SESSION.lastCategory)}</b>?`,
+            `Zaroor! <b>${escape(SESSION.lastCategory)}</b> mein aage kya dikhau?`,
+          ),
+          null,
+          {
+            options: [
+              { label: L("More options", "Aur options dikhao"), action: () => send(SESSION.lastCategory) },
+              { label: L("Cheaper options", "Isse sasta dikhao"), action: () => send("cheaper") },
+              { label: L("Build a routine", "Routine banao"), action: () => send("build a routine") },
+            ],
+          },
+        );
+      } else {
+        addDia(
+          L(
+            "Tell me what you're looking for—like a <b>facewash under ₹200</b>, <b>lipstick shade</b>, or <b>skincare routine</b>.",
+            "Batao kya dekhna hai—jaise <b>facewash under ₹200</b>, <b>lipstick shade</b>, ya <b>skincare routine</b>.",
+          ),
+        );
+      }
+      return;
     }
     if (concern && !intent.category && !isDirectAsk(q, intent.max)) return helpFirst(concern);
     const result = engine.searchDetailed({
@@ -1081,7 +1116,7 @@
       return respondLocal(text);
     const t = typing(),
       controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 22000);
+    const timeout = setTimeout(() => controller.abort(), 35000);
     busy = true;
     input.disabled = true;
     sendBtn.disabled = true;
