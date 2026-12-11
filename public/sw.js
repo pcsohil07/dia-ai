@@ -1,5 +1,5 @@
 /* DIA 2.0 shell only. Never cache conversations, events or runtime product/inventory endpoints. */
-const CACHE = "dia-shell-v7";
+const CACHE = "dia-shell-v8";
 const SHELL = [
   "/",
   "/index.html",

@@ -4,7 +4,8 @@
   const norm = (v) =>
     String(v ?? "")
       .toLowerCase()
-      .normalize("NFKC")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim();
   const words = (v) => norm(v).split(" ").filter(Boolean);
@@ -21,35 +22,88 @@
   const aliases = {
     facewash: ["face wash", "cleanser", "face cleanser", "facewashes", "cleansers"],
     moisturizer: ["moisturiser", "moisturiser cream", "moisturizers", "moisturisers"],
-    lipstick: ["lip stick", "lipsticks", "lip color", "lip colour", "lip crayon", "lip tint"],
+    lipstick: [
+      "lip stick",
+      "lipsticks",
+      "lip color",
+      "lip colour",
+      "lip crayon",
+      "lip tint",
+      "liquid lipstick",
+      "matte lipstick",
+      "lip gloss",
+    ],
     sunscreen: ["sun screen", "sunblock", "sunscreens", "sun blocks"],
     "face serum": ["serum", "serums", "face serums"],
     "face cream": ["face creams", "day cream", "night cream", "glow cream"],
-    "compact powder": ["compact", "face powder", "pressed powder"],
-    eyeliner: ["eye liner", "liner", "eyeliners"],
-    kajal: ["kohl", "kajal pencil"],
+    "compact powder": [
+      "compact",
+      "face powder",
+      "pressed powder",
+      "loose powder",
+      "setting powder",
+    ],
+    eyeliner: ["eye liner", "liner", "eyeliners", "liquid eyeliner", "sketch eyeliner"],
+    kajal: ["kohl", "kajal pencil", "eye pencil"],
     "lip balm": ["lip balms", "chapstick"],
-    foundation: ["foundations", "bb cream", "bb foundation"],
-    concealer: ["concealers"],
-    blush: ["blusher", "cheek tint"],
-    mascara: ["mascaras"],
-    eyeshadow: ["eye shadow", "eyeshadow palette"],
-    perfume: ["perfumes", "fragrance", "scent", "eau de parfum", "edp"],
+    "lip liner": ["lipliner", "lip pencil"],
+    foundation: ["foundations", "bb cream", "bb foundation", "skin tint"],
+    concealer: ["concealers", "under eye concealer", "color corrector"],
+    blush: ["blusher", "cheek tint", "lip and cheek"],
+    highlighter: ["highlighters", "glow palette"],
+    "strobe cream": ["strobe", "illuminator"],
+    "makeup fixer": ["setting spray", "makeup spray", "fixer"],
+    "makeup remover": ["micellar", "micellar water", "cleansing balm"],
+    mascara: ["mascaras", "lash"],
+    eyeshadow: ["eye shadow", "eyeshadow palette", "eye palette"],
+    "eyebrow pencil": ["brow pencil", "eyebrow"],
+    sindoor: ["liquid sindoor", "sindur"],
+    perfume: ["perfumes", "fragrance", "scent", "eau de parfum", "edp", "attar", "pocket perfume"],
+    "body spray": ["deo", "deodorant", "body mist", "mist"],
     shampoo: ["shampoos", "hair wash"],
+    conditioner: ["hair conditioner", "conditioners"],
     "hair oil": ["hair oils"],
     "hair serum": ["hair serums"],
+    "hair straightener & curler": ["straightener", "hair straightener", "curler", "hair curler"],
+    "hair dryer": ["dryer", "blow dryer", "hairdryer"],
+    "hair removal cream": ["hair removal", "hair remover"],
+    wax: ["waxing", "rica wax", "body wax"],
     "sheet mask": ["sheet masks", "face mask", "face masks"],
     "facial kit": ["facial", "facial kits"],
+    "aloe vera gel": ["aloe gel", "aloe vera"],
+    scrub: ["face scrub", "exfoliator", "exfoliant"],
     "body lotion": ["body lotions"],
+    "side bag": ["sling bag", "crossbody", "shoulder bag", "side bags"],
+    "hand bags": ["handbag", "handbags", "tote", "tote bag", "purse", "ladies bag"],
+    "fancy clutch": ["clutch", "bridal clutch", "potli", "party clutch"],
+    bra: ["bras", "everyday bra", "cotton bra"],
+    "sports bra": ["gym bra", "workout bra", "beginners bra"],
+    "padded bra": ["push up bra", "tshirt bra", "t-shirt bra"],
+    "bra & panty set": ["bra set", "lingerie set", "bridal innerwear"],
+    panty: ["panties", "briefs", "hipster"],
+    camisole: ["cami", "slip", "inner slip"],
+    "cycling shorts": ["inner shorts"],
     fancyjewelry: ["jewellery", "jewelry"],
     "bhaubali earrings": ["earrings", "earring", "jhumka", "jhumkas", "jhumki"],
     necklace: ["necklaces", "choker", "chokers", "necklace set"],
     "rani haar": ["haar", "long necklace"],
     "maang tikka": ["tikka", "maangtikka"],
+    "rakdi / sheeshphool": ["rakdi", "sheeshphool", "borla", "matha patti"],
+    "kaan chain": ["ear chain", "bahubali chain"],
+    kamarband: ["waist chain", "belly chain", "kamarbandh"],
+    kalire: ["kaleera", "kaleere", "bridal kalire"],
+    nath: ["nose ring", "nose pin", "bridal nath"],
+    mangalsutra: ["mangal sutra", "bridal mangalsutra"],
+    "shringar kit": ["solah shringar", "bridal shringar", "shringar"],
+    "saree pins": ["saree pin", "safety pin", "brooch"],
     "haldi mehndi set": ["haldi", "mehndi jewellery", "floral jewellery"],
     "bridal bangles": ["chooda", "chuda", "bridal chooda"],
     "plain bangles": ["bangles", "bangle", "kangan"],
     "party wear bangles": ["party bangles"],
+    "hair accessories": ["gajra", "hair pin", "hairpins", "scrunchie"],
+    cleature: ["claw clip", "hair claw", "clutcher"],
+    "fancy juda": ["juda", "bun clip", "hair bun"],
+    mehendi: ["mehndi", "henna", "henna cone"],
     "oil control": ["oiliness", "oily", "chipchip", "chipchipa", "greasy", "sebum"],
     hydration: ["dryness", "hydrating", "dehydrated", "rukhi", "sukhi"],
     "dark spots": ["pigmentation", "pigment", "daag", "dhabbe", "uneven tone", "spots"],
@@ -73,9 +127,22 @@
   };
   const stop = new Set(
     words(
-      "show me your products product best recommend suggest something for my the a an and or of in under below over above between to rs rupees inr budget affordable cheap cheapest please skin hair face with mujhe chahiye dikhao dikha ke ki ka liye hai hain meri mera mere do you have find options buy beauty care routine only maximum minimum up upto within than less more max min brand sensitive oily dry normal combination acne everyday daily batao btao kaunsa konsa konsi kaunsi wala wali wale accha acha sabse sasta sasti koi ek aur bhi ya toh par pe mein me se ko ho karo karu krna bro yaar andar tak kam niche neeche rupay rupye",
+      "show me your products product best recommend suggest something for my the a an and or of in under below over above between to rs rupees inr budget affordable cheap cheapest please pls skin hair face with mujhe chahiye dikhao dikha ke ki ka liye hai hain meri mera mere do you have find options buy beauty care routine only maximum minimum up upto within than less more max min brand sensitive oily dry normal combination acne everyday daily batao btao bataiye bataye kaunsa konsa konsi kaunsi wala wali wale accha acha sabse sasta sasti koi ek aur bhi ya toh par pe mein me se ko ho karo karu krna bro yaar andar tak kam niche neeche rupay rupye which what whats will would suits suit match matching tone undertone shade shades kaisa kaisi lagegi lagti",
     ),
   );
+  const SKIN_CATEGORIES = [
+    "facewash",
+    "face serum",
+    "moisturizer",
+    "face cream",
+    "sunscreen",
+    "sheet mask",
+    "foundation",
+    "concealer",
+    "compact powder",
+    "primer",
+  ];
+  const isSkinCategory = (c) => !c || SKIN_CATEGORIES.includes(canonical(c));
   function cleanProfile(v) {
     const p = v && typeof v === "object" && !Array.isArray(v) ? v : {};
     const skin = ["oily", "dry", "combination", "normal", "sensitive"].includes(p.skinType)
@@ -152,6 +219,14 @@
       "Nivea",
       "Joy",
       "Riya",
+      "Vaseline",
+      "Cetaphil",
+      "Minimalist",
+      "Plum",
+      "Biotique",
+      "C9 Airwear",
+      "KALYANI",
+      "SALONI",
     ];
     const brandNames = [
       ...new Set([
@@ -171,11 +246,22 @@
       [/काजल/g, " kajal "],
       [/आईलाइनर/g, " eyeliner "],
       [/फाउंडेशन/g, " foundation "],
+      [/पाउडर|कॉम्पैक्ट/g, " compact powder "],
+      [/सिंदूर/g, " sindoor "],
+      [/बिंदी/g, " bindis "],
       [/नेकलेस|हार/g, " necklace "],
+      [/मंगलसूत्र/g, " mangalsutra "],
+      [/नथ/g, " nath "],
       [/झुमका|झुमके|इयररिंग्स/g, " earrings "],
+      [/चूड़ा/g, " bridal bangles "],
       [/चूड़ी|चूड़ियां|कंगन/g, " bangles "],
       [/परफ्यूम|इत्र/g, " perfume "],
       [/शैम्पू/g, " shampoo "],
+      [/कंडीशनर/g, " conditioner "],
+      [/स्क्रब/g, " scrub "],
+      [/मेहंदी|मेंहदी/g, " mehendi "],
+      [/बैग|पर्स/g, " hand bags "],
+      [/ब्रा/g, " bra "],
       [/ऑयली|तैलीय/g, " oily "],
       [/रूखी|सूखी/g, " dry "],
       [/सेंसिटिव|संवेदनशील/g, " sensitive "],
@@ -239,20 +325,7 @@
         category = matches.length ? canonical(matches[0]) : null;
       }
       const profile = cleanProfile(args.profile);
-      const skinCategory =
-        !category ||
-        [
-          "facewash",
-          "face serum",
-          "moisturizer",
-          "face cream",
-          "sunscreen",
-          "sheet mask",
-          "foundation",
-          "concealer",
-          "compact powder",
-          "primer",
-        ].includes(category);
+      const skinCategory = isSkinCategory(category);
       const skin =
         args.skinType ||
         ["oily", "dry", "combination", "sensitive", "normal"].find((t) => includes(q, t)) ||
@@ -297,6 +370,14 @@
           "wine",
         ].find((t) => includes(q, t)) ||
         null;
+      const undertone =
+        args.undertone ||
+        ["warm", "cool", "neutral"].find((t) => includes(q, t)) ||
+        null;
+      const depth =
+        args.depth ||
+        ["fair", "medium", "wheatish", "deep"].find((t) => includes(q, t)) ||
+        null;
       let tokens = words(q).filter((t) => !stop.has(t) && !/^\d+$/.test(t) && t.length > 1);
       if (category)
         tokens = tokens.filter(
@@ -305,6 +386,8 @@
             !(aliases[category] || []).some((a) => words(a).includes(t)),
         );
       if (brand) tokens = tokens.filter((t) => !words(brand).includes(t));
+      if (undertone) tokens = tokens.filter((t) => t !== undertone);
+      if (depth) tokens = tokens.filter((t) => t !== depth);
       for (const c of concerns) tokens = tokens.filter((t) => !words(c).includes(t));
       return {
         query: q,
@@ -316,6 +399,8 @@
         brand,
         finish,
         shade,
+        undertone,
+        depth,
         tokens,
         profile,
       };
@@ -323,6 +408,7 @@
     function searchDetailed(args = {}) {
       const intent = parse(args);
       const { category, max, min, brand, finish, shade, skinType, concerns, tokens } = intent;
+      const skinCategory = isSkinCategory(category);
       const boostSet = new Set(list(args.boostIds).map(String));
       const excludeSet = new Set(list(args.excludeIds).map(String));
       if (
@@ -370,22 +456,10 @@
         if (skinType && skins.length && !skins.includes("all") && !skins.includes(norm(skinType)))
           continue;
         if (
-          skinType === "sensitive" ||
+          (skinType === "sensitive" && skinCategory) ||
           (intent.profile.confirmed &&
             intent.profile.sensitivityPreference === "yes" &&
-            (!category ||
-              [
-                "facewash",
-                "face serum",
-                "moisturizer",
-                "face cream",
-                "sunscreen",
-                "sheet mask",
-                "foundation",
-                "concealer",
-                "compact powder",
-                "primer",
-              ].includes(category)))
+            skinCategory)
         ) {
           if (!skins.includes("sensitive")) continue; // no ingredient-safety inference
         }
@@ -945,21 +1019,7 @@
     function profileForQuery(query, p) {
       const profile = cleanProfile(p),
         category = parse({ query }).category;
-      if (
-        category &&
-        ![
-          "facewash",
-          "face serum",
-          "moisturizer",
-          "face cream",
-          "sunscreen",
-          "sheet mask",
-          "foundation",
-          "concealer",
-          "compact powder",
-          "primer",
-        ].includes(category)
-      )
+      if (category && !isSkinCategory(category))
         return { ...profile, skinType: null, skinConcerns: [], sensitivityPreference: null };
       return profile;
     }
@@ -978,5 +1038,5 @@
       catalog: data,
     };
   }
-  root.DiaCore = { createEngine, cleanProfile, norm, price, available };
+  root.DiaCore = { createEngine, cleanProfile, norm, price, available, isSkinCategory };
 })(globalThis);

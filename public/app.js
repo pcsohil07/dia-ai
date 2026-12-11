@@ -61,8 +61,46 @@
     started = false,
     viewingProductId = null,
     compareIds = new Set(),
+    wishlistIds = new Set(),
+    storePolicy = null,
+    sessionLog = [],
+    restoringSession = false,
     feedbackState = { likedIds: [], dislikedIds: [] };
   const FB_KEY = "diaFeedbackV1";
+  const WISH_KEY = "diaWishlistV1";
+  const SESS_KEY = "diaSessionChatV1";
+  try {
+    const savedWish = JSON.parse(localStorage.getItem(WISH_KEY) || "null");
+    if (Array.isArray(savedWish)) wishlistIds = new Set(savedWish.slice(0, 50).map(String));
+  } catch {}
+  function saveWishlist() {
+    try {
+      localStorage.setItem(WISH_KEY, JSON.stringify([...wishlistIds].slice(0, 50)));
+    } catch {}
+    const wb = document.getElementById("wishlistButton");
+    if (wb) wb.textContent = `Saved items (${wishlistIds.size})`;
+    document.querySelectorAll('[data-action="wishlist"]').forEach((b) => {
+      const has = wishlistIds.has(String(b.dataset.id));
+      b.setAttribute("aria-pressed", String(has));
+      b.textContent = has ? "♥ Saved" : "♡ Save";
+    });
+  }
+  function saveSessionChat() {
+    if (restoringSession) return;
+    try {
+      sessionStorage.setItem(
+        SESS_KEY,
+        JSON.stringify({ history: history.slice(-10), log: sessionLog.slice(-18) }),
+      );
+    } catch {}
+  }
+  function clearSessionChat() {
+    history = [];
+    sessionLog = [];
+    try {
+      sessionStorage.removeItem(SESS_KEY);
+    } catch {}
+  }
   try {
     const savedFb = JSON.parse(localStorage.getItem(FB_KEY) || "null");
     if (savedFb && Array.isArray(savedFb.likedIds) && Array.isArray(savedFb.dislikedIds)) {
@@ -189,7 +227,8 @@
     const highlightsHTML = highlights.length
       ? `<div class="size-pills">${highlights.map((h) => `<span class="size-pill">${escape(h)}</span>`).join("")}</div>`
       : "";
-    return `<div class="card" data-id="${id}"><div class="thumb c-trigger" data-action="inspect" data-id="${id}">${img ? `<img class="thumb-img" src="${escape(img)}" alt="" loading="lazy">` : escape(emojiFor(p))}</div><div class="c-body">${badge ? `<span class="card-badge">${escape(badge)}</span>` : ""}<div class="c-name c-trigger" data-action="inspect" data-id="${id}">${escape(p.name)}</div><div class="c-meta"><span class="price">₹${escape(p.price)}</span>${mrp ? `<span class="mrp">₹${escape(mrp)}</span>` : ""}${off >= 5 ? `<span class="off">${off}% off</span>` : ""}<span class="chip">${escape(p.subcategory)}</span></div>${highlightsHTML}${swatchesHTML}${sizesHTML}${p.matchReasons?.length ? `<div class="match-reason">${escape(p.matchReasons.slice(0, 2).join(" · "))}</div>` : ""}${p.purpose ? `<div class="match-reason">${escape(p.purpose)}</div>` : ""}<div class="card-note">Tap card for full details · confirm on store</div><div class="card-actions"><button type="button" data-action="view" data-id="${id}">View product</button>${window.DIA_CART_ADAPTER ? `<button type="button" data-action="cart" data-id="${id}">Choose & add</button>` : ""}<button type="button" data-action="compare" data-id="${id}" aria-pressed="${compareIds.has(String(p.id))}">Compare</button><button type="button" data-action="look" data-id="${id}">Complete look</button><button type="button" data-action="alternatives" data-id="${id}">Lower-cost options</button></div></div></div>`;
+    const inWish = wishlistIds.has(String(p.id));
+    return `<div class="card" data-id="${id}"><div class="thumb c-trigger" data-action="inspect" data-id="${id}">${img ? `<img class="thumb-img" src="${escape(img)}" alt="" loading="lazy">` : escape(emojiFor(p))}</div><div class="c-body">${badge ? `<span class="card-badge">${escape(badge)}</span>` : ""}<div class="c-name c-trigger" data-action="inspect" data-id="${id}">${escape(p.name)}</div><div class="c-meta"><span class="price">₹${escape(p.price)}</span>${mrp ? `<span class="mrp">₹${escape(mrp)}</span>` : ""}${off >= 5 ? `<span class="off">${off}% off</span>` : ""}<span class="chip">${escape(p.subcategory)}</span></div>${highlightsHTML}${swatchesHTML}${sizesHTML}${p.matchReasons?.length ? `<div class="match-reason">${escape(p.matchReasons.slice(0, 2).join(" · "))}</div>` : ""}${p.purpose ? `<div class="match-reason">${escape(p.purpose)}</div>` : ""}<div class="card-note">Tap card for full details · confirm on store</div><div class="card-actions"><button type="button" data-action="view" data-id="${id}">View product</button>${window.DIA_CART_ADAPTER ? `<button type="button" data-action="cart" data-id="${id}">Choose & add</button>` : ""}<button type="button" data-action="wishlist" data-id="${id}" aria-pressed="${inWish}">${inWish ? "♥ Saved" : "♡ Save"}</button><button type="button" data-action="compare" data-id="${id}" aria-pressed="${compareIds.has(String(p.id))}">Compare</button><button type="button" data-action="look" data-id="${id}">Complete look</button><button type="button" data-action="alternatives" data-id="${id}">Lower-cost options</button></div></div></div>`;
   }
   function appendFollowups(row, ps, extra = {}) {
     if (!row) return;
@@ -270,6 +309,29 @@
     bar.querySelector('[data-c="skip"]').onclick = () => bar.remove();
     row.appendChild(bar);
   }
+  function appendFeedbackBar(row, ps) {
+    if (!ps?.length || !row) return;
+    const f = document.createElement("div");
+    f.className = "feedback";
+    f.innerHTML =
+      '<span>Was this helpful?</span><button type="button">Yes</button><button type="button">Not quite</button>';
+    f.querySelectorAll("button").forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          const ids = ps.map((p) => p.id);
+          recordFeedback(ids, i === 0);
+          track("recommendation_feedback", ids, i ? "not_helpful" : "helpful");
+          if (i === 0) {
+            f.textContent = L("✓ Noted! I’ll prioritize similar picks.", "✓ Noted! Aise hi acche options dikhaungi.");
+          } else {
+            f.innerHTML = `<span>${L("Got it — refine?", "Samajh gayi — kya badlein?")}</span><button type="button" data-ref="cheaper">${L("Too pricey", "Mehenga hai")}</button><button type="button" data-ref="other">${L("Different category", "Kuch aur dikhao")}</button>`;
+            f.querySelector('[data-ref="cheaper"]').onclick = () => send("cheaper");
+            f.querySelector('[data-ref="other"]').onclick = () => send("find a product");
+          }
+        }),
+    );
+    row.appendChild(f);
+  }
   function showProducts(result, lastQueryText = "") {
     const ps = result.products || [];
     const parsed = lastQueryText ? engine.parse({ query: lastQueryText }) : {};
@@ -291,28 +353,7 @@
       ps.map((p) => p.id),
     );
     const row = document.querySelector("#chat .row:last-child .bubble");
-    if (ps.length && row) {
-      const f = document.createElement("div");
-      f.className = "feedback";
-      f.innerHTML =
-        '<span>Was this helpful?</span><button type="button">Yes</button><button type="button">Not quite</button>';
-      f.querySelectorAll("button").forEach(
-        (b, i) =>
-          (b.onclick = () => {
-            const ids = ps.map((p) => p.id);
-            recordFeedback(ids, i === 0);
-            track("recommendation_feedback", ids, i ? "not_helpful" : "helpful");
-            if (i === 0) {
-              f.textContent = L("✓ Noted! I’ll prioritize similar picks.", "✓ Noted! Aise hi acche options dikhaungi.");
-            } else {
-              f.innerHTML = `<span>${L("Got it — refine?", "Samajh gayi — kya badlein?")}</span><button type="button" data-ref="cheaper">${L("Too pricey", "Mehenga hai")}</button><button type="button" data-ref="other">${L("Different category", "Kuch aur dikhao")}</button>`;
-              f.querySelector('[data-ref="cheaper"]').onclick = () => send("cheaper");
-              f.querySelector('[data-ref="other"]').onclick = () => send("find a product");
-            }
-          }),
-      );
-      row.appendChild(f);
-    }
+    appendFeedbackBar(row, ps);
     appendFollowups(row, ps, {
       suggestedMinPrice: result.suggestedMinPrice,
       categoryLabel: parsed.category || SESSION.lastCategory,
@@ -367,7 +408,7 @@
       profile = DiaCore.cleanProfile(null);
       feedbackState = { likedIds: [], dislikedIds: [] };
       syncHeaderProfile();
-      history = [];
+      clearSessionChat();
       SESSION.skinType = null;
       SESSION.lastConcern = null;
       SESSION.budget = null;
@@ -534,10 +575,14 @@
         })
         .join("");
       const copyPayload = escape(shareLines.join("\n"));
-      return `<div class="structured-card"><div class="structured-hd"><span>Curated Routine</span><span>Total ₹${escape(st.data.total)}</span></div><div class="routine-controls"><button type="button" class="r-tab active" data-action="routine-tab" data-mode="all">All</button><button type="button" class="r-tab" data-action="routine-tab" data-mode="AM">AM</button><button type="button" class="r-tab" data-action="routine-tab" data-mode="PM">PM</button><button type="button" class="r-tab" data-action="layer-tips">💡 Tips</button><button type="button" class="r-tab" data-action="copy-routine" data-copy="${copyPayload}">📋 Copy</button></div>${stepsHtml}</div>`;
+      return `<div class="structured-card"><div class="structured-hd"><span>Curated Routine</span><span>Total ₹${escape(st.data.total)}</span></div><div class="routine-controls"><button type="button" class="r-tab active" data-action="routine-tab" data-mode="all">All</button><button type="button" class="r-tab" data-action="routine-tab" data-mode="AM">AM</button><button type="button" class="r-tab" data-action="routine-tab" data-mode="PM">PM</button><button type="button" class="r-tab" data-action="layer-tips">💡 Tips</button><button type="button" class="r-tab" data-action="copy-routine" data-copy="${copyPayload}">📋 Copy</button><button type="button" class="r-tab" data-action="wa-share" data-share="${copyPayload}">📲 Share</button></div>${stepsHtml}</div>`;
     }
     if (st.type === "occasion" && Array.isArray(st.data.products) && st.data.products.length) {
-      return `<div class="structured-card"><div class="structured-hd"><span>${escape(st.data.occasion || "Occasion Edit")}</span><span>Bundle ₹${escape(st.data.total)}</span></div><div style="font-size:13px">${escape(st.data.reason || "")}</div></div>`;
+      const lines = [`ZULI ${st.data.occasion || "Occasion Edit"} (Bundle ₹${st.data.total})`].concat(
+        st.data.products.map((p, i) => `${i + 1}. ${p.name} - ₹${p.price}`),
+      );
+      const copyPayload = escape(lines.join("\n"));
+      return `<div class="structured-card"><div class="structured-hd"><span>${escape(st.data.occasion || "Occasion Edit")}</span><span>Bundle ₹${escape(st.data.total)}</span></div><div style="font-size:13px;margin-bottom:8px">${escape(st.data.reason || "")}</div><div class="routine-controls"><button type="button" class="r-tab" data-action="copy-routine" data-copy="${copyPayload}">📋 Copy</button><button type="button" class="r-tab" data-action="wa-share" data-share="${copyPayload}">📲 Share</button></div></div>`;
     }
     if (st.type === "look" && st.data.baseProduct && Array.isArray(st.data.products)) {
       return `<div class="structured-card"><div class="structured-hd"><span>Complete the Look</span><span>Total ₹${escape(st.data.total)}</span></div><div style="font-size:13px">Base: <b>${escape(st.data.baseProduct.name)}</b> (₹${escape(st.data.baseProduct.price)})</div></div>`;
@@ -593,8 +638,15 @@
       mrp = typeof p.mrp === "number" && p.mrp > p.price ? p.mrp : null;
     const d = dialog(
       p.name,
-      `<p><b>₹${escape(p.price)}</b>${mrp ? ` <s class="mrp">₹${escape(mrp)}</s>` : ""} · ${escape(p.subcategory)}</p>${p.desc ? `<p>${escape(p.desc)}</p>` : ""}${shades.length ? `<div class="muted">Available shades (${shades.length})</div><div class="sheet-shades">${shades.slice(0, 16).map((s) => `<span class="sheet-shade"><i style="background:${escape(/^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : "#d4a58a")}"></i>${escape(s.name || "")}</span>`).join("")}</div>` : ""}${sizes.length ? `<p class="muted">Sizes: ${escape(sizes.map((s) => (typeof s === "string" ? s : s.size || s.name || "")).join(", "))}</p>` : ""}<p class="muted">Catalog snapshot; confirm final stock, ingredients &amp; price on store.</p><footer><button type="button" class="primary" id="sheetView">View on Zuli</button>${window.DIA_CART_ADAPTER ? '<button type="button" id="sheetCart">Choose &amp; add</button>' : ""}<button type="button" id="sheetLook">Complete look</button><button type="button" id="sheetCompare">${compareIds.has(String(p.id)) ? "Remove compare" : "Add to compare"}</button></footer>`,
+      `<p><b>₹${escape(p.price)}</b>${mrp ? ` <s class="mrp">₹${escape(mrp)}</s>` : ""} · ${escape(p.subcategory)}</p>${p.desc ? `<p>${escape(p.desc)}</p>` : ""}${shades.length ? `<div class="muted">Available shades (${shades.length})</div><div class="sheet-shades">${shades.slice(0, 16).map((s) => `<span class="sheet-shade"><i style="background:${escape(/^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : "#d4a58a")}"></i>${escape(s.name || "")}</span>`).join("")}</div>` : ""}${sizes.length ? `<p class="muted">Sizes: ${escape(sizes.map((s) => (typeof s === "string" ? s : s.size || s.name || "")).join(", "))}</p>` : ""}<p class="muted">Catalog snapshot; confirm final stock, ingredients &amp; price on store.</p><footer><button type="button" class="primary" id="sheetView">View on Zuli</button>${window.DIA_CART_ADAPTER ? '<button type="button" id="sheetCart">Choose &amp; add</button>' : ""}<button type="button" id="sheetSave">${wishlistIds.has(String(p.id)) ? "♥ Saved" : "♡ Save"}</button><button type="button" id="sheetLook">Complete look</button><button type="button" id="sheetCompare">${compareIds.has(String(p.id)) ? "Remove compare" : "Add to compare"}</button></footer>`,
     );
+    d.querySelector("#sheetSave").onclick = () => {
+      const id = String(p.id);
+      if (wishlistIds.has(id)) wishlistIds.delete(id);
+      else wishlistIds.add(id);
+      saveWishlist();
+      d.querySelector("#sheetSave").textContent = wishlistIds.has(id) ? "♥ Saved" : "♡ Save";
+    };
     d.querySelector("#sheetView").onclick = () => {
       try {
         window.open(DiaShopping.productUrl(p, config), "_blank", "noopener,noreferrer");
@@ -701,6 +753,32 @@
       );
       return;
     }
+    if (/(cod|cash on delivery|shipping|delivery|return|exchange|refund|track|whatsapp|support)/.test(q)) {
+      if (storePolicy && storePolicy.configured) {
+        const lines = [];
+        if (storePolicy.codAvailable !== null)
+          lines.push(`• **COD:** ${storePolicy.codAvailable ? "Available" : "Not available"}`);
+        if (storePolicy.shippingFee != null)
+          lines.push(
+            `• **Shipping:** ${storePolicy.shippingFee}${storePolicy.freeShippingAbove ? ` (Free above ₹${storePolicy.freeShippingAbove})` : ""}`,
+          );
+        if (storePolicy.deliveryEta) lines.push(`• **Delivery:** ${storePolicy.deliveryEta}`);
+        if (storePolicy.returnPolicy) lines.push(`• **Returns:** ${storePolicy.returnPolicy}`);
+        if (storePolicy.whatsappSupport) lines.push(`• **WhatsApp:** ${storePolicy.whatsappSupport}`);
+        if (storePolicy.supportEmail) lines.push(`• **Email:** ${storePolicy.supportEmail}`);
+        if (storePolicy.orderTrackingUrl) lines.push(`• **Track order:** ${storePolicy.orderTrackingUrl}`);
+        if (storePolicy.notes) lines.push(`• ${storePolicy.notes}`);
+        addDia(md(lines.join("\n")));
+      } else {
+        addDia(
+          L(
+            "Store shipping, COD, return, and order-tracking rules are confirmed on Zuli's checkout or support page.",
+            "COD, shipping charges, delivery time aur return rules aap Zuli ke checkout ya support page par confirm kar sakte hain.",
+          ),
+        );
+      }
+      return;
+    }
     if (/^(find a product|products?)$/.test(q)) {
       addDia("Tell me a category, product name, or budget—for example, “lipstick under ₹300”.");
       return;
@@ -787,6 +865,27 @@
     }
     const concern = detectConcern(q),
       intent = engine.parse({ query: text });
+    if (
+      intent.undertone ||
+      /shade match|undertone|which.*shade|konsi shade|kaunsi shade|wheatish|dusky/.test(q)
+    ) {
+      const sh = engine.matchShades({
+        undertone: intent.undertone || (profile.confirmed && profile.undertone) || "warm",
+        depth: intent.depth || (profile.confirmed && profile.skinDepth) || "medium",
+        category: intent.category || undefined,
+        maxPrice: intent.max ?? (profile.confirmed ? profile.budgetPreference : undefined),
+        limit: 4,
+      });
+      if (sh.products.length) {
+        if (intent.category) SESSION.lastCategory = intent.category;
+        addDia(renderStructured({ type: "shades", data: sh }), sh.products);
+        const row = document.querySelector("#chat .row:last-child .bubble");
+        appendFeedbackBar(row, sh.products);
+        appendFollowups(row, sh.products, { categoryLabel: intent.category || SESSION.lastCategory });
+        track("recommendation_shown", sh.products.map((p) => p.id));
+        return;
+      }
+    }
     if (!intent.category && intent.max && (SESSION.lastCategory || SESSION.lastConcern) && /^(under|below|within|\d+)/.test(q)) {
       const res = engine.searchDetailed({
         query: (SESSION.lastCategory || SESSION.lastConcern) + " under " + intent.max,
@@ -1047,13 +1146,17 @@
           ps.forEach((p) => wrap.appendChild(el(cardHTML(p))));
           bubble.appendChild(wrap);
         }
+        appendFeedbackBar(bubble, ps);
         appendFollowups(bubble, ps);
         maybeAppendConsent(bubble, text);
+        sessionLog.push({ who: "dia", html, productIds: ps.map((p) => p.id) });
+        saveSessionChat();
         scrollDown();
         document.dispatchEvent(new CustomEvent("diaReplyReady", { detail: { html: bubble.innerHTML } }));
       } else {
         addDia(html, ps);
         const bubble = document.querySelector("#chat .row:last-child .bubble");
+        appendFeedbackBar(bubble, ps);
         appendFollowups(bubble, ps);
         maybeAppendConsent(bubble, text);
       }
@@ -1107,6 +1210,75 @@
     showRoutine,
     respondLocal,
   };
+  const origAddUser = addUser;
+  addUser = function (text) {
+    origAddUser(text);
+    if (!restoringSession) {
+      sessionLog.push({ who: "user", text: String(text || "") });
+      saveSessionChat();
+    }
+  };
+  const origAddDia = addDia;
+  let restoredOnLoad = false;
+  addDia = function (html, products, opts) {
+    if (
+      restoredOnLoad &&
+      !restoringSession &&
+      String(html || "").includes("Tell me what you’re looking for")
+    ) {
+      restoredOnLoad = false;
+      return;
+    }
+    origAddDia(html, products, opts);
+    if (!restoringSession && !opts?.options) {
+      sessionLog.push({
+        who: "dia",
+        html: String(html || ""),
+        productIds: Array.isArray(products) ? products.map((p) => p.id) : [],
+      });
+      saveSessionChat();
+    }
+  };
+  function openWishlist() {
+    const saved = [...wishlistIds]
+      .map((id) => PRODUCTS.find((p) => String(p.id) === id))
+      .filter(Boolean);
+    const body = saved.length
+      ? `<div class="wishlist-list">${saved
+          .map(
+            (p) =>
+              `<div class="wish-row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.1)"><div><b>${escape(p.name)}</b><div class="muted">₹${escape(p.price)} · ${escape(p.subcategory)}</div></div><div style="display:flex;gap:6px;flex:none"><button type="button" data-wview="${escape(p.id)}">View</button><button type="button" data-wdel="${escape(p.id)}">Remove</button></div></div>`,
+          )
+          .join("")}</div><footer><button type="button" id="wishClear">Clear saved</button><button type="button" class="primary" id="wishClose">Done</button></footer>`
+      : `<p class="muted">No saved items yet. Tap <b>♡ Save</b> on any product card to bookmark it here.</p><footer><button type="button" class="primary" id="wishClose">Close</button></footer>`;
+    const d = dialog(`Saved items (${saved.length})`, body);
+    d.querySelector("#wishClose").onclick = () => d.close();
+    const wc = d.querySelector("#wishClear");
+    if (wc)
+      wc.onclick = () => {
+        wishlistIds.clear();
+        saveWishlist();
+        d.close();
+        notice("Saved items cleared.");
+      };
+    d.querySelectorAll("[data-wview]").forEach((b) => {
+      b.onclick = () => {
+        const prod = PRODUCTS.find((p) => String(p.id) === b.dataset.wview);
+        if (prod) {
+          d.close();
+          productSheet(prod);
+        }
+      };
+    });
+    d.querySelectorAll("[data-wdel]").forEach((b) => {
+      b.onclick = () => {
+        wishlistIds.delete(String(b.dataset.wdel));
+        saveWishlist();
+        d.close();
+        openWishlist();
+      };
+    });
+  }
   // Retain original send/voice integration, but prevent concurrent turns and oversized messages.
   send = function (text) {
     const v = String(text || input.value).trim();
@@ -1150,15 +1322,31 @@
       const txt = b.dataset.copy || "";
       if (navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(txt).then(
-          () => notice("Routine copied! Ready to paste & share."),
+          () => notice("Copied! Ready to paste & share."),
           () => notice("Copy unavailable on this browser."),
         );
       } else notice("Copy unavailable on this browser.");
       return;
     }
+    if (b.dataset.action === "wa-share") {
+      const txt = b.dataset.share || "";
+      if (txt) {
+        const url = "https://wa.me/?text=" + encodeURIComponent(txt);
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+      return;
+    }
     const p = PRODUCTS.find((x) => String(x.id) === b.dataset.id);
     if (!p) return;
     switch (b.dataset.action) {
+      case "wishlist": {
+        const id = String(p.id);
+        if (wishlistIds.has(id)) wishlistIds.delete(id);
+        else wishlistIds.add(id);
+        saveWishlist();
+        notice(wishlistIds.has(id) ? "Saved to wishlist on this device." : "Removed from saved items.");
+        break;
+      }
       case "view":
         try {
           window.open(DiaShopping.productUrl(p, config), "_blank", "noopener,noreferrer");
@@ -1279,9 +1467,18 @@
     return b;
   }
   button("Beauty profile", openProfile, "profileButton");
+  button(`Saved items (${wishlistIds.size})`, openWishlist, "wishlistButton");
   button("30s Skin Quiz", startBeautyQuiz, "quizButton");
   button("Build a routine", routineDialog);
   button("Compare selected (0)", showComparison, "compareSelected");
+  button("New chat", () => {
+    clearSessionChat();
+    document.querySelectorAll("#chat .row").forEach((r) => r.remove());
+    origAddDia(
+      "Started a fresh conversation. Tell me what you’re looking for, or pick a suggestion below.",
+    );
+    notice("Conversation reset.");
+  }, "clearChatBtn");
   button("Stop speaking", () => window.diaVoiceStop?.());
   button("End voice", () => window.diaVoiceEnd?.());
   const privacy = document.createElement("p");
@@ -1319,4 +1516,31 @@
     .catch(() => {
       document.querySelector(".h-sub").textContent = "Personal Beauty Guide · Offline";
     });
+  fetch("/policy", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((p) => {
+      if (p) storePolicy = p;
+    })
+    .catch(() => {});
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SESS_KEY) || "null");
+    if (saved && Array.isArray(saved.log) && saved.log.length) {
+      restoringSession = true;
+      restoredOnLoad = true;
+      history = Array.isArray(saved.history) ? saved.history.slice(-10) : [];
+      sessionLog = saved.log.slice(-18);
+      for (const entry of sessionLog) {
+        if (entry.who === "user") origAddUser(entry.text || "");
+        else {
+          const ps = Array.isArray(entry.productIds)
+            ? entry.productIds.map((id) => PRODUCTS.find((p) => String(p.id) === String(id))).filter(Boolean)
+            : [];
+          origAddDia(entry.html || "", ps);
+        }
+      }
+      restoringSession = false;
+    }
+  } catch {
+    restoringSession = false;
+  }
 })();

@@ -23,9 +23,29 @@
     busy = false,
     started = false,
     lastCat = null,
-    lastIds = [];
+    lastIds = [],
+    lastProducts = [];
   const els = {};
   let history = [];
+  const SESSION_KEY = "diaWidgetSessionV1";
+  let transcript = [];
+  function saveSession() {
+    try {
+      sessionStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({ history: history.slice(-10), transcript: transcript.slice(-16), lastCat, lastIds }),
+      );
+    } catch {}
+  }
+  function detectViewingProductId() {
+    if (config.viewingProductId != null && /^[a-zA-Z0-9_-]{1,64}$/.test(String(config.viewingProductId)))
+      return String(config.viewingProductId);
+    try {
+      const id = new URLSearchParams(location.search).get("id");
+      if (id && /^[a-zA-Z0-9_-]{1,64}$/.test(id)) return id;
+    } catch {}
+    return null;
+  }
   const norm = (s) => String(s || "").toLowerCase();
   const esc = (s) =>
     String(s ?? "").replace(
@@ -116,7 +136,30 @@
       ".dia-typing{display:flex;gap:4px;padding:12px 14px}\n" +
       ".dia-typing span{width:7px;height:7px;border-radius:50%;background:#C08A4A;animation:diaBounce 1s infinite}\n" +
       "@keyframes diaBounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}\n" +
-      ".dia-note{font-size:11px;color:#74665f;text-align:center;padding:4px 12px 6px;background:#fffdfa}\n";
+      ".dia-note{font-size:11px;color:#74665f;text-align:center;padding:4px 12px 6px;background:#fffdfa}\n" +
+      ".dia-clr{margin-left:auto;background:transparent;border:1px solid #dfd2c7;color:#38251f;border-radius:999px;padding:0 10px;height:36px;font-size:12px;font-weight:600;cursor:pointer}\n" +
+      ".dia-clr:hover{background:#f0e8df;border-color:#C08A4A}\n" +
+      ".dia-x{margin-left:6px}\n" +
+      ".dia-struct{background:#fffdfa;border:1px solid #dfd2c7;border-radius:12px;padding:10px;margin:8px 0 4px}\n" +
+      ".dia-struct-hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;color:#38251f;margin-bottom:6px}\n" +
+      ".dia-rtabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}\n" +
+      ".dia-rtab{border:1px solid #dfd2c7;background:#fcf9f5;color:#38251f;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer;min-height:30px!important}\n" +
+      ".dia-rtab.active{background:#38251f;color:#fcf9f5;border-color:#38251f}\n" +
+      ".dia-step{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid #f0e8df;font-size:12.5px}\n" +
+      ".dia-step-n{width:20px;height:20px;border-radius:50%;background:#C08A4A;color:#fff;font:700 11px/20px sans-serif;text-align:center;flex:none}\n" +
+      ".dia-cmp{overflow-x:auto;margin-top:6px}\n" +
+      ".dia-cmp table{border-collapse:collapse;font-size:12px;min-width:340px;width:100%}\n" +
+      ".dia-cmp th,.dia-cmp td{border:1px solid #dfd2c7;padding:6px 8px;text-align:left;vertical-align:top}\n" +
+      ".dia-cmp th{background:#f5f0ea;color:#38251f}\n" +
+      ".dia-fb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px;font-size:12px;color:#74665f}\n" +
+      ".dia-fb button{border:1px solid #dfd2c7;background:#fffdfa;color:#38251f;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;min-height:32px!important}\n" +
+      ".dia-modal-bg{position:absolute;inset:0;background:rgba(41,26,22,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding:12px}\n" +
+      ".dia-modal{background:#fffdfa;border:1px solid #dfd2c7;border-radius:16px;padding:16px;width:100%;max-height:85%;overflow:auto;color:#38251f}\n" +
+      ".dia-modal h5{margin:0 0 8px;font-size:15px}\n" +
+      ".dia-modal label{display:block;font-size:12.5px;margin:10px 0;font-weight:600}\n" +
+      ".dia-modal select,.dia-modal input{width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1px solid #dfd2c7;border-radius:8px;font-size:14px;background:#fcf9f5;color:#38251f}\n" +
+      ".dia-modal-err{color:#a12626;font-size:12.5px;margin:8px 0 0}\n" +
+      ".dia-modal-acts{display:flex;gap:8px;margin-top:12px;justify-content:flex-end}\n";
     var st = document.createElement("style");
     st.id = "dia-styles";
     st.textContent = css;
@@ -138,6 +181,7 @@
       '<div class="dia-head">' +
       '<span class="dia-orb">\u2728</span>' +
       '<div><h4>Dia</h4><p><span class="dot"></span>ZULI Beauty Advisor</p></div>' +
+      '<button class="dia-clr" type="button" aria-label="New chat">New</button>' +
       '<button class="dia-x" aria-label="Close">\u00D7</button>' +
       "</div>" +
       '<div class="dia-body" id="diaBody" role="log" aria-live="polite" aria-label="Conversation with Dia"></div>' +
@@ -158,7 +202,31 @@
       if (e.key === "Escape") close();
     });
     panel.querySelector(".dia-x").addEventListener("click", close);
+    panel.querySelector(".dia-clr").addEventListener("click", function () {
+      history = [];
+      transcript = [];
+      lastCat = null;
+      lastIds = [];
+      lastProducts = [];
+      try {
+        sessionStorage.removeItem(SESSION_KEY);
+      } catch {}
+      els.body.innerHTML = "";
+      greet();
+    });
     panel.querySelector("#diaSend").addEventListener("click", submit);
+    els.body.addEventListener("click", function (e) {
+      var tab = e.target.closest("[data-rtab]");
+      if (!tab) return;
+      var box = tab.closest(".dia-struct");
+      if (!box) return;
+      var mode = tab.dataset.rtab;
+      box.querySelectorAll("[data-rtab]").forEach((x) => x.classList.toggle("active", x === tab));
+      box.querySelectorAll(".dia-step").forEach((st) => {
+        var tm = st.dataset.timing || "";
+        st.style.display = mode === "all" || tm.includes(mode) ? "flex" : "none";
+      });
+    });
     els.input.addEventListener("keydown", function (e) {
       if (e.key === "Enter") submit();
     });
@@ -169,7 +237,7 @@
     els.fab.style.display = "none";
     if (!greeted) {
       greeted = true;
-      greet();
+      if (!restoreSession()) greet();
     }
     setTimeout(function () {
       els.input.focus();
@@ -185,13 +253,156 @@
     els.body.scrollTop = els.body.scrollHeight;
   }
 
-  function addMsg(html, who) {
+  function addMsg(html, who, skipRecord) {
     var d = document.createElement("div");
     d.className = "dia-msg " + (who === "user" ? "dia-user" : "dia-bot");
     d.innerHTML = html;
     els.body.appendChild(d);
     scrollDown();
+    if (!skipRecord) {
+      transcript.push({ who: who === "user" ? "user" : "bot", html });
+      saveSession();
+    }
     return d;
+  }
+  function renderStructuredHtml(st) {
+    if (!st || !st.type || !st.data) return "";
+    if (st.type === "routine" && st.data.complete && Array.isArray(st.data.steps)) {
+      const steps = st.data.steps
+        .map((s, i) => {
+          const prod = (st.data.products || []).find((p) => String(p.id) === String(s.productId));
+          return `<div class="dia-step" data-timing="${esc(s.timing)}"><span class="dia-step-n">${i + 1}</span><div><b>${esc(s.label)}</b> <small>(${esc(s.timing)})</small><br>${prod ? `${esc(prod.name)} · <b>${RUPEE}${esc(prod.price)}</b>` : esc(s.purpose)}</div></div>`;
+        })
+        .join("");
+      return `<div class="dia-struct"><div class="dia-struct-hd"><span>Curated Routine</span><span>Total ${RUPEE}${esc(st.data.total)}</span></div><div class="dia-rtabs"><button type="button" class="dia-rtab active" data-rtab="all">All</button><button type="button" class="dia-rtab" data-rtab="AM">AM</button><button type="button" class="dia-rtab" data-rtab="PM">PM</button></div>${steps}</div>`;
+    }
+    if (st.type === "occasion" && Array.isArray(st.data.products) && st.data.products.length) {
+      return `<div class="dia-struct"><div class="dia-struct-hd"><span>${esc(st.data.occasion)}</span><span>Bundle ${RUPEE}${esc(st.data.total)}</span></div></div>`;
+    }
+    if (st.type === "shades" && Array.isArray(st.data.products) && st.data.products.length) {
+      return `<div class="dia-struct"><div class="dia-struct-hd"><span>Shade Match · ${esc(st.data.undertone)}</span><span>${esc(st.data.depth || "")}</span></div></div>`;
+    }
+    if (st.type === "comparison" && Array.isArray(st.data) && st.data.length >= 2) {
+      const rows = st.data;
+      const fields = [
+        ["brand", "Brand"],
+        ["price", "Price (₹)"],
+        ["finish", "Finish"],
+        ["ingredients", "Ingredients"],
+        ["skinType", "Skin tags"],
+      ];
+      return (
+        '<div class="dia-cmp"><table><thead><tr><th>Attribute</th>' +
+        rows.map((p) => `<th>${esc(p.name)}</th>`).join("") +
+        "</tr></thead><tbody>" +
+        fields
+          .map(
+            ([k, l]) =>
+              `<tr><th>${l}</th>` +
+              rows
+                .map(
+                  (p) =>
+                    `<td>${esc(Array.isArray(p[k]) ? p[k].join(", ") || "Unavailable" : (p[k] ?? "Unavailable"))}</td>`,
+                )
+                .join("") +
+              "</tr>",
+          )
+          .join("") +
+        "</tbody></table></div>"
+      );
+    }
+    return "";
+  }
+  function openVariantModal(p) {
+    els.panel.querySelector(".dia-modal-bg")?.remove();
+    const bg = document.createElement("div");
+    bg.className = "dia-modal-bg";
+    const fields = Object.entries({ shade: p.shades || [], size: p.sizes || [] })
+      .filter(([, arr]) => arr.length)
+      .map(
+        ([k, arr]) =>
+          `<label>Select ${esc(k)}<select name="${esc(k)}" required><option value="">Choose ${esc(k)}</option>${arr
+            .map((v) => {
+              const nm = typeof v === "string" ? v : v.name || v.size || v.id;
+              return `<option value="${esc(nm)}">${esc(nm)}</option>`;
+            })
+            .join("")}</select></label>`,
+      )
+      .join("");
+    bg.innerHTML =
+      `<form class="dia-modal"><h5>Add through Zuli store</h5><div style="font-size:13px">${esc(p.name)} · <b>${RUPEE}${esc(p.price)}</b></div>${fields}` +
+      `<label>Quantity<input type="number" name="quantity" min="1" max="10" value="1" required></label>` +
+      `<p class="dia-modal-err" role="alert"></p>` +
+      `<div class="dia-modal-acts"><button type="button" class="dia-btn view" data-cancel="1">Cancel</button><button type="submit" class="dia-btn buy">Confirm &amp; add</button></div></form>`;
+    bg.querySelector("[data-cancel]").onclick = () => bg.remove();
+    bg.addEventListener("click", (e) => {
+      if (e.target === bg) bg.remove();
+    });
+    bg.querySelector("form").onsubmit = async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const btn = bg.querySelector('[type="submit"]');
+      const err = bg.querySelector(".dia-modal-err");
+      err.textContent = "";
+      btn.disabled = true;
+      try {
+        await window.DiaShopping.add(
+          window.DIA_CART_ADAPTER,
+          p,
+          {
+            ...(f.get("shade") ? { shade: f.get("shade") } : {}),
+            ...(f.get("size") ? { size: f.get("size") } : {}),
+          },
+          Number(f.get("quantity")),
+        );
+        bg.remove();
+        addMsg("Store confirmed the cart update.", "bot");
+        track("add_to_cart", [p.id]);
+      } catch (ex) {
+        err.textContent = ex?.message || "Cart update was not confirmed. Open the product to continue.";
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    els.panel.appendChild(bg);
+  }
+  function addFeedbackAndFollowups(list) {
+    if (!list.length) return;
+    const fb = document.createElement("div");
+    fb.className = "dia-fb";
+    fb.innerHTML = '<span>Helpful?</span><button type="button">Yes</button><button type="button">Not quite</button>';
+    fb.querySelectorAll("button").forEach((b, i) => {
+      b.onclick = () => {
+        track("recommendation_feedback", list.map((p) => p.id).slice(0, 8), i ? "not_helpful" : "helpful");
+        fb.textContent = i ? "Got it — tell me your budget or preference to refine." : "✓ Noted!";
+      };
+    });
+    els.body.appendChild(fb);
+    const chips = ["Show cheaper"];
+    if (list.length >= 2) chips.push("Compare top 2");
+    addChips(chips);
+  }
+  function restoreSession() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+      if (!saved || !Array.isArray(saved.transcript) || !saved.transcript.length) return false;
+      history = Array.isArray(saved.history) ? saved.history.slice(-10) : [];
+      lastCat = saved.lastCat || null;
+      lastIds = Array.isArray(saved.lastIds) ? saved.lastIds : [];
+      transcript = saved.transcript.slice(-16);
+      const catalog = getProducts();
+      for (const item of transcript) {
+        if (item.cards && Array.isArray(item.cards) && catalog.length) {
+          const ps = item.cards.map((id) => catalog.find((p) => String(p.id) === String(id))).filter(Boolean);
+          if (ps.length) renderCards(ps, true);
+        } else if (item.html) {
+          addMsg(item.html, item.who, true);
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    }
   }
   function addChips(list) {
     var wrap = document.createElement("div");
@@ -229,11 +440,16 @@
       "Build a routine",
     ]);
   }
-  function renderCards(list) {
+  function renderCards(list, skipRecord) {
     if (list.length) {
+      lastProducts = list;
       lastIds = list.map((p) => String(p.id)).slice(0, 5);
       if (list[0]?.subcategory) lastCat = list[0].subcategory;
-      track("recommendation_shown", list.map((p) => p.id).slice(0, 8));
+      if (!skipRecord) {
+        track("recommendation_shown", list.map((p) => p.id).slice(0, 8));
+        transcript.push({ cards: list.map((p) => p.id).slice(0, 8) });
+        saveSession();
+      }
     }
     const wrap = document.createElement("div");
     wrap.className = "dia-cards";
@@ -315,7 +531,7 @@
         add.textContent = "Add";
         add.onclick = async () => {
           if ((p.shades || []).length || (p.sizes || []).length) {
-            view.click();
+            openVariantModal(p);
             return;
           }
           add.disabled = true;
@@ -335,6 +551,7 @@
       wrap.append(card);
     }
     els.body.append(wrap);
+    if (!skipRecord && list.length) addFeedbackAndFollowups(list);
     scrollDown();
   }
   function submit() {
@@ -372,7 +589,35 @@
       addMsg("Hi! Tell me a category, concern or budget.", "bot");
       return;
     }
-    if (/^(cheaper|sasta|isse sasta)/i.test(text) && lastCat) {
+    if (/(cod|cash on delivery|shipping|delivery|return|exchange|refund|track)/i.test(text)) {
+      if (serverURL) {
+        try {
+          const pr = await fetch(serverURL + "/policy");
+          if (pr.ok) {
+            const pol = await pr.json();
+            if (pol.configured) {
+              const lines = [];
+              if (pol.codAvailable !== null) lines.push(`• **COD:** ${pol.codAvailable ? "Available" : "Unavailable"}`);
+              if (pol.shippingFee != null) lines.push(`• **Shipping:** ${pol.shippingFee}${pol.freeShippingAbove ? ` (Free above ₹${pol.freeShippingAbove})` : ""}`);
+              if (pol.deliveryEta) lines.push(`• **Delivery:** ${pol.deliveryEta}`);
+              if (pol.returnPolicy) lines.push(`• **Returns:** ${pol.returnPolicy}`);
+              if (pol.whatsappSupport) lines.push(`• **WhatsApp:** ${pol.whatsappSupport}`);
+              if (pol.orderTrackingUrl) lines.push(`• **Track order:** ${pol.orderTrackingUrl}`);
+              addMsg(md(lines.join("\n")), "bot");
+              return;
+            }
+          }
+        } catch {}
+      }
+      addMsg("Please confirm COD, shipping charges, delivery time, and return rules on the Zuli checkout or support page.", "bot");
+      return;
+    }
+    if (/compare top 2/i.test(text) && lastProducts.length >= 2) {
+      const rows = engine.compare(lastProducts.slice(0, 2).map((p) => p.id), profile);
+      addMsg(renderStructuredHtml({ type: "comparison", data: rows }), "bot");
+      return;
+    }
+    if (/^(cheaper|sasta|isse sasta|show cheaper)/i.test(text) && lastCat) {
       const result = engine.searchDetailed({ query: "cheapest " + lastCat, category: lastCat, profile, limit: 4 });
       addMsg(md(result.reason), "bot");
       renderCards(result.products);
@@ -380,6 +625,23 @@
     }
     const intent = engine.parse({ query: text, profile });
     if (intent.category) lastCat = intent.category;
+    if (
+      intent.undertone ||
+      /shade match|undertone|which.*shade|konsi shade|kaunsi shade|wheatish|dusky/i.test(text)
+    ) {
+      const sh = engine.matchShades({
+        undertone: intent.undertone || (profile.confirmed && profile.undertone) || "warm",
+        depth: intent.depth || (profile.confirmed && profile.skinDepth) || "medium",
+        category: intent.category || undefined,
+        maxPrice: intent.max ?? (profile.confirmed ? profile.budgetPreference : undefined),
+        limit: 4,
+      });
+      if (sh.products.length) {
+        addMsg(md(`**${sh.undertone} undertone (${sh.depth})**\n${sh.reason}`), "bot");
+        renderCards(sh.products);
+        return;
+      }
+    }
     if (
       !intent.category &&
       (intent.skinType || intent.concerns.length) &&
@@ -427,26 +689,67 @@
         text,
         confirmedProfile(),
       );
+      const viewingId = detectViewingProductId();
+      const ctx = {
+        ...(viewingId ? { viewingProductId: viewingId } : {}),
+        ...(lastIds.length ? { lastProductIds: lastIds } : {}),
+      };
       const r = await fetch(serverURL + "/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream, application/json",
+        },
         signal: controller.signal,
         body: JSON.stringify({
           messages: history,
           ...(profile.confirmed ? { profile } : {}),
-          ...(lastIds.length ? { context: { lastProductIds: lastIds } } : {}),
+          ...(Object.keys(ctx).length ? { context: ctx } : {}),
         }),
       });
       if (!r.ok) throw Error();
-      const j = await r.json();
+      const ctype = (r.headers.get("content-type") || "").toLowerCase();
+      let j;
+      if (ctype.includes("text/event-stream") && r.body) {
+        t.remove();
+        const streamBubble = addMsg("<small style='color:#74665f'>Dia is thinking…</small>", "bot", true);
+        const reader = r.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "",
+          accText = "",
+          donePayload = null;
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const frames = buf.split("\n\n");
+          buf = frames.pop() || "";
+          for (const frame of frames) {
+            const evMatch = frame.match(/^event:\s*(.+)$/m);
+            const dataMatch = frame.match(/^data:\s*(.+)$/m);
+            if (!dataMatch) continue;
+            const ev = evMatch ? evMatch[1].trim() : "message";
+            const data = JSON.parse(dataMatch[1]);
+            if (ev === "status" && !accText) {
+              streamBubble.innerHTML = `<small style='color:#74665f'>${esc(data.text || "Thinking…")}</small>`;
+            } else if (ev === "delta") {
+              accText += data.text || "";
+              streamBubble.innerHTML = md(accText);
+              scrollDown();
+            } else if (ev === "done") donePayload = data;
+            else if (ev === "error") throw Error(data.error || "Stream error");
+          }
+        }
+        j = donePayload || { reply: accText, products: [] };
+        streamBubble.remove();
+      } else {
+        j = await r.json();
+      }
       if (typeof j.reply !== "string") throw Error();
-      let extra = "";
-      if (j.structured?.type === "routine" && j.structured.data?.complete)
-        extra = `\n**Routine total: ₹${j.structured.data.total}**`;
-      else if (j.structured?.type === "occasion" && j.structured.data?.total)
-        extra = `\n**${j.structured.data.occasion}: ₹${j.structured.data.total}**`;
-      addMsg(md(j.reply + extra), "bot");
+      const structHtml = renderStructuredHtml(j.structured);
+      addMsg(md(j.reply) + structHtml, "bot");
       history.push({ role: "assistant", content: j.reply.slice(0, 3000) });
+      saveSession();
       if (Array.isArray(j.products)) renderCards(j.products.slice(0, 8));
     } catch {
       if (history.at(-1)?.role === "user") history.pop();

@@ -128,3 +128,155 @@ test("chat supports SSE streaming, context validation, and new read-only tools",
     await s.close();
   }
 });
+
+test("multi-turn topic switch clears old brand/budget constraints while follow-up refinements keep category", async () => {
+  let turn = 0;
+  const s = await start({
+    provider: async () => {
+      const idx = turn++;
+      if (idx === 0) {
+        return {
+          choices: [
+            {
+              message: {
+                tool_calls: [
+                  {
+                    id: "c1",
+                    type: "function",
+                    function: {
+                      name: "searchProducts",
+                      arguments: JSON.stringify({ query: "necklace" }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        };
+      }
+      if (idx === 1) return { choices: [{ message: { content: "Here are necklaces." } }] };
+      if (idx === 2) {
+        return {
+          choices: [
+            {
+              message: {
+                tool_calls: [
+                  {
+                    id: "c2",
+                    type: "function",
+                    function: {
+                      name: "searchProducts",
+                      arguments: JSON.stringify({ query: "under 300" }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        };
+      }
+      return { choices: [{ message: { content: "Here are lipsticks under 300." } }] };
+    },
+  });
+  try {
+    const r1 = await post(s.url, "/chat", {
+      messages: [
+        { role: "user", content: "Himalaya facewash under 150" },
+        { role: "assistant", content: "Here are Himalaya facewashes." },
+        { role: "user", content: "show me necklaces" },
+      ],
+    });
+    assert.equal(r1.status, 200);
+    const j1 = await r1.json();
+    assert.ok(j1.products.length > 0);
+    assert.ok(j1.products.every((p) => p.subcategory === "Necklace"));
+
+    const r2 = await post(s.url, "/chat", {
+      messages: [
+        { role: "user", content: "lipstick" },
+        { role: "assistant", content: "Which budget for lipstick?" },
+        { role: "user", content: "under 300" },
+      ],
+    });
+    assert.equal(r2.status, 200);
+    const j2 = await r2.json();
+    assert.ok(j2.products.length > 0);
+    assert.ok(j2.products.every((p) => p.subcategory === "Lipstick" && p.price <= 300));
+  } finally {
+    await s.close();
+  }
+});
+
+test("occasion and shades endpoints enforce rate limiting", async () => {
+  const s = await start({ config: { rateLimit: 1 } });
+  try {
+    assert.equal((await post(s.url, "/occasion", { occasion: "wedding", totalBudget: 2500 })).status, 200);
+    assert.equal((await post(s.url, "/shades", { undertone: "warm", depth: "medium" })).status, 429);
+  } finally {
+    await s.close();
+  }
+});
+
+test("storePolicy endpoint and getStorePolicy chat tool expose only verified sanitized fields", async () => {
+  const sUnconf = await start();
+  try {
+    const p0 = await (await fetch(sUnconf.url + "/policy")).json();
+    assert.equal(p0.configured, false);
+  } finally {
+    await sUnconf.close();
+  }
+
+  let toolPayload = null;
+  let step = 0;
+  const s = await start({
+    storePolicy: {
+      codAvailable: true,
+      shippingFee: "₹49",
+      freeShippingAbove: 499,
+      deliveryEta: "3-5 days",
+      orderTrackingUrl: "javascript:alert(1)",
+    },
+    provider: async (x) => {
+      const toolMsg = x.messages.find((m) => m.role === "tool");
+      if (toolMsg) toolPayload = JSON.parse(toolMsg.content);
+      if (step++ === 0) {
+        return {
+          choices: [
+            {
+              message: {
+                tool_calls: [
+                  {
+                    id: "pol1",
+                    type: "function",
+                    function: {
+                      name: "getStorePolicy",
+                      arguments: JSON.stringify({ topic: "cod" }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        };
+      }
+      return { choices: [{ message: { content: "COD is available; free shipping above ₹499." } }] };
+    },
+  });
+  try {
+    const p1 = await (await fetch(s.url + "/policy")).json();
+    assert.equal(p1.configured, true);
+    assert.equal(p1.codAvailable, true);
+    assert.equal(p1.freeShippingAbove, 499);
+    assert.equal(p1.orderTrackingUrl, null);
+
+    const chat = await post(s.url, "/chat", {
+      messages: [{ role: "user", content: "COD available hai?" }],
+    });
+    assert.equal(chat.status, 200);
+    assert.equal(toolPayload.configured, true);
+    assert.equal(toolPayload.codAvailable, true);
+    assert.equal(toolPayload.orderTrackingUrl, null);
+  } finally {
+    await s.close();
+  }
+});

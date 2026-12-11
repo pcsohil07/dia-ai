@@ -107,3 +107,18 @@ test("Devanagari Hindi queries and feedback boost/exclude adaptation work cleanl
   });
   assert.equal(adapted[0].id, base[1].id);
 });
+
+test("natural-language shade queries, accent-insensitive brands, and expanded aliases work", () => {
+  const parsed = engine.parse({ query: "which lipstick shade suits warm skin" });
+  assert.equal(parsed.category, "lipstick");
+  assert.equal(parsed.undertone, "warm");
+  assert.ok(engine.searchProducts({ query: "which lipstick shade suits warm skin" }).length > 0);
+
+  const lakme = engine.searchProducts({ query: "Lakme foundation" });
+  assert.ok(lakme.length > 0);
+  assert.ok(lakme.every((p) => /lakm/i.test(p.name)));
+
+  assert.ok(engine.searchProducts({ query: "sling bag under 500" }).some((p) => p.subcategory === "Side Bag"));
+  assert.ok(engine.searchProducts({ query: "gym bra under 350" }).some((p) => p.subcategory === "Sports Bra"));
+  assert.ok(engine.searchProducts({ query: "मंगलसूत्र" }).every((p) => p.subcategory === "Mangalsutra"));
+});
