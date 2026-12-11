@@ -2,18 +2,12 @@
 import fs from "node:fs";
 import OpenAI, { toFile } from "openai";
 import { createApp } from "./lib/app.js";
+import { buildProviderTargets, createFailoverPool } from "./lib/ai-pool.js";
 try {
   if (fs.existsSync(".env") && process.env.NODE_ENV !== "test") process.loadEnvFile?.();
 } catch {}
 const positive = (v, d) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : d);
 const port = positive(process.env.PORT, 3000);
-const model = process.env.AI_MODEL || "llama-3.3-70b-versatile";
-const fallbackModel = (process.env.AI_MODEL_FALLBACK || "").trim();
-const sttModel =
-  (process.env.AI_STT_MODEL || "").trim() ||
-  ((process.env.AI_BASE_URL || "https://api.groq.com/openai/v1").includes("groq.com")
-    ? "whisper-large-v3-turbo"
-    : "whisper-1");
 const renderOrigin = (process.env.RENDER_EXTERNAL_URL || "").trim().replace(/\/+$/, "");
 const rawOrigins =
   process.env.ALLOWED_ORIGINS || `http://localhost:${port},http://127.0.0.1:${port}`;
@@ -55,64 +49,67 @@ function loadStorePolicy() {
       : {}),
   };
 }
-const client = process.env.AI_API_KEY
-  ? new OpenAI({
-      apiKey: process.env.AI_API_KEY,
-      baseURL: process.env.AI_BASE_URL || "https://api.groq.com/openai/v1",
-      timeout: positive(process.env.AI_PROVIDER_TIMEOUT_MS, 15000),
-      maxRetries: 0,
+const targets = buildProviderTargets(process.env);
+const perAttemptTimeoutMs = positive(
+  process.env.AI_PROVIDER_TIMEOUT_MS,
+  targets.length > 1 ? 9000 : 15000,
+);
+const pool = targets.length
+  ? createFailoverPool({
+      targets,
+      cooldownMs: positive(process.env.AI_COOLDOWN_MS, 60000),
+      createClient: ({ apiKey, baseURL }) =>
+        new OpenAI({
+          apiKey,
+          baseURL,
+          timeout: perAttemptTimeoutMs,
+          maxRetries: 0,
+        }),
+      logger: (e) => console.warn(JSON.stringify(e)),
     })
   : null;
-async function callWithFallback(createFn, signal) {
-  try {
-    return await createFn(model);
-  } catch (err) {
-    if (!signal?.aborted && fallbackModel && fallbackModel !== model) {
-      return await createFn(fallbackModel);
-    }
-    throw err;
-  }
-}
 const app = createApp({
   storePolicy: loadStorePolicy(),
-  provider: client
+  provider: pool
     ? ({ messages, tools, signal }) =>
-        callWithFallback(
-          (m) =>
+        pool.runChat(
+          (client, entry) =>
             client.chat.completions.create(
-              { model: m, messages, tools, temperature: 0.35, max_tokens: 450 },
+              { model: entry.model, messages, tools, temperature: 0.35, max_tokens: 450 },
               { signal },
             ),
           signal,
         )
     : null,
-  providerStream: client
+  providerStream: pool
     ? ({ messages, tools, signal }) =>
-        callWithFallback(
-          (m) =>
+        pool.runChat(
+          (client, entry) =>
             client.chat.completions.create(
-              { model: m, messages, tools, temperature: 0.35, max_tokens: 450, stream: true },
+              { model: entry.model, messages, tools, temperature: 0.35, max_tokens: 450, stream: true },
               { signal },
             ),
           signal,
         )
     : null,
-  transcribe: client
-    ? async ({ buffer, mimeType, ext, lang, signal }) => {
-        const file = await toFile(buffer, `voice.${ext}`, { type: mimeType });
-        const resp = await client.audio.transcriptions.create(
-          {
-            file,
-            model: sttModel,
-            ...(lang ? { language: lang } : {}),
-            prompt:
-              "Zuli Cosmetics beauty skincare makeup Hinglish Lakme Swiss Beauty Hilary Rhoda Niacinamide Salicylic Acid Sunscreen Lipstick",
-          },
-          { signal },
-        );
-        return resp?.text || "";
-      }
-    : null,
+  transcribe:
+    pool && pool.sttSize
+      ? ({ buffer, mimeType, ext, lang, signal }) =>
+          pool.runTranscribe(async (client, entry) => {
+            const file = await toFile(buffer, `voice.${ext}`, { type: mimeType });
+            const resp = await client.audio.transcriptions.create(
+              {
+                file,
+                model: entry.sttModel,
+                ...(lang ? { language: lang } : {}),
+                prompt:
+                  "Zuli Cosmetics beauty skincare makeup Hinglish Lakme Swiss Beauty Hilary Rhoda Niacinamide Salicylic Acid Sunscreen Lipstick",
+              },
+              { signal },
+            );
+            return resp?.text || "";
+          }, signal)
+      : null,
   config: {
     allowedOrigins,
     rateLimit: positive(process.env.AI_RATE_LIMIT, 20),
@@ -127,7 +124,7 @@ const app = createApp({
 });
 const server = app.listen(port, () =>
   console.log(
-    `DIA ready at http://localhost:${port}; ${client ? "AI configured (connectivity not yet verified)" : "catalog guide mode"}`,
+    `DIA ready at http://localhost:${port}; ${pool ? `AI configured (${pool.size} target(s), connectivity not yet verified)` : "catalog guide mode"}`,
   ),
 );
 server.requestTimeout = 30000;
