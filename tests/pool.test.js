@@ -4,6 +4,7 @@ import { buildProviderTargets, createFailoverPool } from "../lib/ai-pool.js";
 import {
   createGeminiNativeClient,
   fromGeminiResponse,
+  geminiEndpointFor,
   stripUnsupportedSchema,
   toGeminiRequest,
 } from "../lib/gemini-native.js";
@@ -189,5 +190,12 @@ test("native Gemini adapter strips additionalProperties, uses x-goog-api-key, an
   for await (const chunk of stream) streamed += chunk.choices[0].delta.content || "";
   assert.equal(streamed, "Namaste!");
   assert.equal(seenHeader, "AQ.Ab8testkey");
-  assert.match(seenUrl, /gemini-2\.5-flash:generateContent$/);
+  assert.equal(
+    seenUrl,
+    "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent",
+  );
+  assert.equal(
+    geminiEndpointFor({ apiKey: "AIzaTestKey123", model: "gemini-2.5-flash" }),
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+  );
 });

@@ -61,7 +61,7 @@ const pool = targets.length
       cooldownMs: positive(process.env.AI_COOLDOWN_MS, 60000),
       createClient: ({ apiKey, baseURL, kind }) => {
         if (kind === "gemini-native") {
-          return createGeminiNativeClient({ apiKey, timeout: perAttemptTimeoutMs });
+          return createGeminiNativeClient({ apiKey, baseURL, timeout: perAttemptTimeoutMs });
         }
         const oai = new OpenAI({
           apiKey,
