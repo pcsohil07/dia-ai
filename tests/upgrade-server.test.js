@@ -343,3 +343,56 @@ test("/transcribe validates audio format, exposes hasStt, and returns sanitized 
     await s.close();
   }
 });
+
+test("/vision validates image payloads, supports cartSummary context, and exposes hasVision", async () => {
+  const sNoVis = await start();
+  try {
+    const h0 = await (await fetch(sNoVis.url + "/health")).json();
+    assert.equal(h0.hasVision, false);
+    const r0 = await post(sNoVis.url, "/vision", {
+      image: "data:image/jpeg;base64,QUJDREVGR0hJSktMTU5PUA==",
+      messages: [{ role: "user", content: "Match my shade" }],
+    });
+    assert.equal(r0.status, 503);
+  } finally {
+    await sNoVis.close();
+  }
+
+  let seenMessages = null;
+  const s = await start({
+    provider: async () => ({ choices: [{ message: { content: "Text reply" } }] }),
+    providerVision: async ({ messages }) => {
+      seenMessages = messages;
+      return { choices: [{ message: { content: "Warm undertone looks lovely — try neutral matte tones." } }] };
+    },
+  });
+  try {
+    const h1 = await (await fetch(s.url + "/health")).json();
+    assert.equal(h1.hasVision, true);
+
+    assert.equal(
+      (
+        await post(s.url, "/vision", {
+          image: "https://evil.example/a.jpg",
+          messages: [{ role: "user", content: "Check photo" }],
+        })
+      ).status,
+      400,
+    );
+
+    const ok = await post(s.url, "/vision", {
+      image: "data:image/jpeg;base64,QUJDREVGR0hJSktMTU5PUA==",
+      messages: [{ role: "user", content: "Suggest foundation for my skin" }],
+      context: { cartSummary: { total: 320, itemCount: 2, freeShippingAbove: 499 } },
+    });
+    assert.equal(ok.status, 200);
+    const body = await ok.json();
+    assert.match(body.reply, /Warm undertone/);
+    const lastMsg = seenMessages.at(-1);
+    assert.equal(Array.isArray(lastMsg.content), true);
+    assert.equal(lastMsg.content[1].type, "image_url");
+    assert.ok(seenMessages.some((m) => typeof m.content === "string" && m.content.includes("subtotalInr\":320")));
+  } finally {
+    await s.close();
+  }
+});

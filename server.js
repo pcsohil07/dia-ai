@@ -106,6 +106,15 @@ const app = createApp({
           signal,
         )
     : null,
+  providerVision:
+    pool && pool.visionSize
+      ? ({ messages, tools, signal }) =>
+          pool.runVision(
+            (client, entry) =>
+              client.createCompletion({ model: entry.visionModel, messages, tools, signal, stream: false }),
+            signal,
+          )
+      : null,
   transcribe:
     pool && pool.sttSize
       ? ({ buffer, mimeType, ext, lang, signal }) =>

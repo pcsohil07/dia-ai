@@ -199,3 +199,43 @@ test("native Gemini adapter strips additionalProperties, uses x-goog-api-key, an
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
   );
 });
+
+test("vision routing selects vision models and converts multimodal user images for Gemini", async () => {
+  const targets = buildProviderTargets({
+    AI_API_KEY: "groq-1",
+    AI_MODEL_FALLBACK: "llama-3.1-8b-instant",
+    AI_FALLBACK_API_KEY: "AQ.Ab8test",
+  });
+  assert.equal(targets[0].visionModel, "qwen/qwen3.8-27b");
+  assert.equal(targets[1].visionModel, null);
+  assert.equal(targets[2].visionModel, "gemini-2.5-flash");
+
+  const calls = [];
+  const pool = createFailoverPool({
+    targets,
+    createClient: (e) => ({ apiKey: e.apiKey, model: e.visionModel }),
+  });
+  assert.equal(pool.visionSize, 2);
+  const res = await pool.runVision(async (_c, e) => {
+    calls.push(e.visionModel);
+    if (e.tier === 1) throw Object.assign(new Error("Vision unavailable"), { status: 404 });
+    return e.visionModel;
+  });
+  assert.equal(res, "gemini-2.5-flash");
+  assert.deepEqual(calls, ["qwen/qwen3.8-27b", "gemini-2.5-flash"]);
+
+  const greq = toGeminiRequest({
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "What shade suits me?" },
+          { type: "image_url", image_url: { url: "data:image/jpeg;base64,QUJDREVGR0hJSktMTU5PUA==" } },
+        ],
+      },
+    ],
+  });
+  assert.equal(greq.contents[0].parts[0].text, "What shade suits me?");
+  assert.equal(greq.contents[0].parts[1].inlineData.mimeType, "image/jpeg");
+  assert.equal(greq.contents[0].parts[1].inlineData.data, "QUJDREVGR0hJSktMTU5PUA==");
+});
