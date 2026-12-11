@@ -27347,7 +27347,8 @@
         "color": "#2d2d2d",
         "image": "images/bag24.jpg"
       }
-    ]
+    ],
+    "inStock": false
   },
   {
     "id": 509,
@@ -27536,5 +27537,337 @@
         "image": "images/clutch144-1.jpg"
       }
     ]
+  },
+  {
+    "id": 901,
+    "name": "Crystal Flower Bridal Hair Vine",
+    "price": 45,
+    "mrp": 149,
+    "category": "FancyJewelry",
+    "subcategory": "Hair Accessories",
+    "desc": "Stylish crystal flower bridal hair vine with pearl detailing and elegant silver finish, perfect for bridal hairstyles and wedding functions.",
+    "bestseller": true,
+    "badge": "Bridal",
+    "image": "images/hair3.jpg"
+  },
+  {
+    "id": 902,
+    "name": "Cute Pink Bow Hair Band",
+    "price": 45,
+    "mrp": 149,
+    "category": "FancyJewelry",
+    "subcategory": "Hair Band",
+    "desc": "Cute pink bow hair band with lace detailing and soft pom-pom tassels, perfect for kids styling, birthdays and aesthetic looks.",
+    "bestseller": true,
+    "badge": "Cute",
+    "image": "images/hairband3.jpg"
+  },
+  {
+    "id": 903,
+    "name": "Kawaii Purple Bow Hair Band",
+    "price": 85,
+    "mrp": 199,
+    "category": "FancyJewelry",
+    "subcategory": "Hair Band",
+    "desc": "Adorable kawaii purple bow hair band with cute cartoon detailing and soft ribbon styling, perfect for aesthetic outfits and cute party looks.",
+    "bestseller": true,
+    "badge": "Trending",
+    "image": "images/hairband4.jpg"
+  },
+  {
+    "id": 904,
+    "name": "Golden Floral Crystal Hair Band",
+    "price": 85,
+    "mrp": 249,
+    "category": "FancyJewelry",
+    "subcategory": "Hair Band",
+    "desc": "Elegant golden floral hair band with crystal bead detailing and premium handcrafted design, perfect for weddings and festive hairstyles.",
+    "bestseller": true,
+    "badge": "Elegant",
+    "image": "images/hairband5.jpg"
+  },
+  {
+    "id": 905,
+    "name": "Pink Crystal Beads Hair Band",
+    "price": 85,
+    "mrp": 249,
+    "category": "FancyJewelry",
+    "subcategory": "Hair Band",
+    "desc": "Stylish pink crystal beads hair band with soft pastel detailing and sparkling finish, perfect for parties and aesthetic hairstyles.",
+    "bestseller": true,
+    "badge": "Cute",
+    "image": "images/hairband6.jpg"
+  },
+  {
+    "id": 906,
+    "name": "Pearl Crystal Designer Hair Band",
+    "price": 35,
+    "mrp": 149,
+    "category": "FancyJewelry",
+    "subcategory": "Hair Band",
+    "desc": "Elegant pearl crystal designer hair band with premium floral detailing and stylish finish, perfect for parties, weddings and everyday glam looks.",
+    "bestseller": true,
+    "badge": "Trending",
+    "image": "images/hairband9.jpg"
+  },
+  {
+    "id": 907,
+    "name": "Swiss Beauty Eyebrow Pencil With Brush",
+    "price": 79,
+    "mrp": 129,
+    "category": "DailyBeauty",
+    "subcategory": "Eyebrow Pencil",
+    "desc": "Smooth eyebrow pencil with built-in brow brush that helps shape, define and fill brows naturally with long-lasting comfortable wear.",
+    "bestseller": true,
+    "badge": "Natural Finish",
+    "image": "images/eyebrow4.jpg",
+    "shades": [
+      {
+        "code": "01",
+        "name": "Black",
+        "color": "#0d0d0d",
+        "image": "images/eyebrow4.jpg"
+      },
+      {
+        "code": "02",
+        "name": "Brown",
+        "color": "#6a4a43",
+        "image": "images/eyebrow5.jpg"
+      }
+    ],
+    "brand": "Swiss Beauty"
+  },
+  {
+    "id": 908,
+    "name": "MARS Full Of Water Sheer Tinted Lip Balm",
+    "price": 81,
+    "mrp": 89,
+    "category": "DailyBeauty",
+    "subcategory": "Lip Balm",
+    "desc": "Sheer tinted lip balm enriched with Shea Butter that deeply hydrates, moisturises and nourishes lips with a lightweight long-lasting glossy formula.",
+    "bestseller": true,
+    "badge": "Sheer Tint",
+    "image": "images/mars-waterbalm1.jpg",
+    "shades": [
+      {
+        "code": "01",
+        "name": "Peachy Pie",
+        "color": "#d9967d",
+        "image": "images/mars-waterbalm1.jpg"
+      },
+      {
+        "code": "02",
+        "name": "Strawberry Crush",
+        "color": "#e6b6c9",
+        "image": "images/mars-waterbalm2.jpg"
+      },
+      {
+        "code": "03",
+        "name": "Cherry Love",
+        "color": "#d94b4f",
+        "image": "images/mars-waterbalm3.jpg"
+      }
+    ],
+    "brand": "MARS",
+    "finish": "Glossy"
+  },
+  {
+    "id": 909,
+    "name": "Hilary Rhoda Colour Splash Lip Balm",
+    "price": 84,
+    "mrp": 99,
+    "category": "DailyBeauty",
+    "subcategory": "Lip Balm",
+    "desc": "Moisturizing lip treatment enriched with Vitamin E & Cocoa Butter that provides intense hydration, SPF-15 protection and keeps dry chapped lips soft & nourished.",
+    "bestseller": true,
+    "badge": "SPF-15",
+    "image": "images/hr-splashbalm1.jpg",
+    "shades": [
+      {
+        "code": "01",
+        "name": "Coffee",
+        "color": "#9c5b4d",
+        "image": "images/hr-splashbalm1.jpg"
+      },
+      {
+        "code": "02",
+        "name": "Strawberry",
+        "color": "#d81d67",
+        "image": "images/hr-splashbalm2.jpg"
+      },
+      {
+        "code": "03",
+        "name": "Apricot",
+        "color": "#ef847d",
+        "image": "images/hr-splashbalm3.jpg"
+      },
+      {
+        "code": "04",
+        "name": "Rose",
+        "color": "#ec8db6",
+        "image": "images/hr-splashbalm4.jpg"
+      }
+    ],
+    "brand": "Hilary Rhoda"
+  },
+  {
+    "id": 910,
+    "name": "Swiss Beauty Bold Matt Lip Liner",
+    "price": 60,
+    "mrp": 69,
+    "category": "DailyBeauty",
+    "subcategory": "Lip Liner",
+    "desc": "Long-lasting matte lip liner with smooth glide formula that defines lips perfectly, delivers rich color payoff and provides a non-drying comfortable finish.",
+    "bestseller": true,
+    "badge": "Matte Finish",
+    "image": "images/lipliner1.jpg",
+    "shades": [
+      {
+        "code": "01",
+        "name": "Shade01",
+        "color": "#AE3243",
+        "image": "images/lipliner1.jpg"
+      },
+      {
+        "code": "02",
+        "name": "Shade02",
+        "color": "#6C383C",
+        "image": "images/lipliner2.jpg"
+      },
+      {
+        "code": "03",
+        "name": "Shade03",
+        "color": "#966156",
+        "image": "images/lipliner3.jpg"
+      },
+      {
+        "code": "04",
+        "name": "Shade04",
+        "color": "#BA3D4B",
+        "image": "images/lipliner4.jpg"
+      },
+      {
+        "code": "05",
+        "name": "Shade05",
+        "color": "#BF3642",
+        "image": "images/lipliner5.jpg"
+      },
+      {
+        "code": "06",
+        "name": "Shade06",
+        "color": "#793A30",
+        "image": "images/lipliner6.jpg"
+      },
+      {
+        "code": "07",
+        "name": "Shade07",
+        "color": "#B44A57",
+        "image": "images/lipliner7.jpg"
+      },
+      {
+        "code": "08",
+        "name": "Shade08",
+        "color": "#E04727",
+        "image": "images/lipliner8.jpg"
+      },
+      {
+        "code": "09",
+        "name": "Shade09",
+        "color": "#6A2F3D",
+        "image": "images/lipliner9.jpg"
+      },
+      {
+        "code": "10",
+        "name": "Shade10",
+        "color": "#E44C82",
+        "image": "images/lipliner10.jpg"
+      },
+      {
+        "code": "11",
+        "name": "Shade11",
+        "color": "#8D4B70",
+        "image": "images/lipliner11.jpg"
+      },
+      {
+        "code": "12",
+        "name": "Shade12",
+        "color": "#6A463D",
+        "image": "images/lipliner12.jpg"
+      },
+      {
+        "code": "13",
+        "name": "Shade13",
+        "color": "#B65F69",
+        "image": "images/lipliner13.jpg"
+      },
+      {
+        "code": "14",
+        "name": "Shade14",
+        "color": "#5A342F",
+        "image": "images/lipliner14.jpg"
+      },
+      {
+        "code": "15",
+        "name": "Shade15",
+        "color": "#7B4B68",
+        "image": "images/lipliner15.jpg"
+      }
+    ],
+    "brand": "Swiss Beauty",
+    "finish": "Matte"
+  },
+  {
+    "id": 911,
+    "name": "POND'S BB+ Cream Instant Spot Coverage + Light Make-up Glow Natural",
+    "price": 95,
+    "mrp": 99,
+    "category": "PersonalCare",
+    "subcategory": "Face Cream",
+    "desc": "Lightweight BB+ cream that provides instant spot coverage, natural makeup glow and an even skin tone with a smooth non-greasy finish for daily use.",
+    "bestseller": true,
+    "badge": "Instant Glow",
+    "image": "images/ponds-bbcream9g.jpg",
+    "sizes": [
+      {
+        "size": "9g",
+        "price": 95,
+        "mrp": 99,
+        "image": "images/ponds-bbcream9g.jpg"
+      },
+      {
+        "size": "18g",
+        "price": 234,
+        "mrp": 207,
+        "image": "images/ponds-bbcream9g.jpg"
+      }
+    ],
+    "brand": "Pond's"
+  },
+  {
+    "id": 912,
+    "name": "Clean & Clear Foaming Face Wash",
+    "price": 95,
+    "mrp": 99,
+    "category": "PersonalCare",
+    "subcategory": "Facewash",
+    "desc": "Refreshing foaming face wash that helps remove excess oil, dirt and impurities for clean, fresh and healthy looking skin.",
+    "bestseller": true,
+    "badge": "Daily Fresh",
+    "image": "images/clean-clear-50ml.jpg",
+    "sizes": [
+      {
+        "size": "50ml",
+        "price": 95,
+        "mrp": 99,
+        "image": "images/clean-clear-50ml.jpg"
+      },
+      {
+        "size": "100ml",
+        "price": 190,
+        "mrp": 199,
+        "image": "images/clean-clear-100ml.jpg"
+      }
+    ],
+    "brand": "Clean & Clear"
   }
 ]

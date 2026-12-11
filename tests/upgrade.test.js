@@ -71,7 +71,8 @@ test("getProductDetails and getCatalogSummary return real catalog info", () => {
   assert.equal(d.id, 140);
   assert.ok(d.shades.length > 0);
   const sum = engine.getCatalogSummary();
-  assert.equal(sum.totalProducts, 520);
+  assert.equal(sum.totalProducts, real.length);
+  assert.ok(sum.totalProducts >= 532);
   assert.ok(sum.priceRange.min > 0 && sum.priceRange.max >= sum.priceRange.min);
 
   const sun = engine.searchProducts({ query: "sunscreen" });
