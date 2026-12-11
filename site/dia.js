@@ -249,17 +249,109 @@
       });
     }
     const micBtn = panel.querySelector("#diaMic");
-    if (SR && micBtn) {
-      micBtn.style.display = "flex";
+    const hasRecorder = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+    let hasStt = false;
+    if (serverURL && hasRecorder && micBtn) {
+      fetch(serverURL + "/health", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((h) => {
+          hasStt = h?.hasStt === true;
+          if (hasStt) micBtn.style.display = "flex";
+        })
+        .catch(() => {});
+    }
+    if (micBtn && (SR || (serverURL && hasRecorder))) {
+      if (SR) micBtn.style.display = "flex";
       let wRec = null,
+        wMedia = null,
+        wStream = null,
+        wChunks = [],
+        wTimer = null,
         wListening = false;
-      micBtn.addEventListener("click", function () {
-        if (wListening && wRec) {
+      function resetWidgetMic() {
+        clearTimeout(wTimer);
+        wListening = false;
+        micBtn.disabled = false;
+        micBtn.classList.remove("listening");
+        micBtn.setAttribute("aria-pressed", "false");
+        micBtn.textContent = "\uD83C\uDFA4";
+        if (wStream) {
           try {
-            wRec.stop();
+            wStream.getTracks().forEach((t) => t.stop());
+          } catch {}
+          wStream = null;
+        }
+      }
+      micBtn.addEventListener("click", async function () {
+        if (wListening) {
+          try {
+            if (wMedia && wMedia.state === "recording") wMedia.stop();
+            wRec && wRec.stop();
           } catch {}
           return;
         }
+        if (hasStt && hasRecorder && serverURL) {
+          try {
+            wStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          } catch (err) {
+            resetWidgetMic();
+            addMsg(
+              err?.name === "NotAllowedError"
+                ? "Microphone permission was denied. You can type instead."
+                : "Microphone is unavailable. You can type instead.",
+              "bot",
+              true,
+            );
+            return;
+          }
+          try {
+            const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+            const mime = types.find((t) => window.MediaRecorder.isTypeSupported?.(t)) || "";
+            wChunks = [];
+            wMedia = mime ? new MediaRecorder(wStream, { mimeType: mime }) : new MediaRecorder(wStream);
+            wListening = true;
+            micBtn.classList.add("listening");
+            micBtn.setAttribute("aria-pressed", "true");
+            micBtn.textContent = "\u23F9";
+            wMedia.ondataavailable = (ev) => {
+              if (ev.data?.size) wChunks.push(ev.data);
+            };
+            wMedia.onstop = async () => {
+              const usedType = wMedia.mimeType || mime || "audio/webm";
+              const blob = new Blob(wChunks, { type: usedType });
+              wChunks = [];
+              resetWidgetMic();
+              if (blob.size < 400) return;
+              micBtn.disabled = true;
+              try {
+                const resp = await fetch(serverURL + "/transcribe", {
+                  method: "POST",
+                  headers: { "Content-Type": usedType },
+                  body: blob,
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (resp.ok && data.text) {
+                  els.input.value = data.text;
+                  submit();
+                } else {
+                  addMsg(data.error || "Could not transcribe voice. Please try again.", "bot", true);
+                }
+              } catch {
+                addMsg("Voice upload failed. Please type instead.", "bot", true);
+              } finally {
+                micBtn.disabled = false;
+              }
+            };
+            wMedia.start();
+            wTimer = setTimeout(() => {
+              if (wMedia && wMedia.state === "recording") wMedia.stop();
+            }, 12000);
+            return;
+          } catch {
+            resetWidgetMic();
+          }
+        }
+        if (!SR) return;
         try {
           wRec = new SR();
           wRec.lang = "en-IN";
@@ -270,15 +362,9 @@
             micBtn.classList.add("listening");
             micBtn.setAttribute("aria-pressed", "true");
           };
-          wRec.onend = function () {
-            wListening = false;
-            micBtn.classList.remove("listening");
-            micBtn.setAttribute("aria-pressed", "false");
-          };
+          wRec.onend = resetWidgetMic;
           wRec.onerror = function (ev) {
-            wListening = false;
-            micBtn.classList.remove("listening");
-            micBtn.setAttribute("aria-pressed", "false");
+            resetWidgetMic();
             if (ev.error === "not-allowed") addMsg("Microphone permission was denied. You can type instead.", "bot", true);
           };
           wRec.onresult = function (ev) {

@@ -58,6 +58,7 @@
     history = [],
     busy = false,
     aiReady = false,
+    sttReady = false,
     started = false,
     viewingProductId = null,
     compareIds = new Set(),
@@ -1196,6 +1197,7 @@
   }
   window.DiaApp = {
     engine,
+    sttReady: () => sttReady,
     profile: () => ({
       ...profile,
       skinConcerns: [...profile.skinConcerns],
@@ -1532,9 +1534,11 @@
     .then((r) => r.json())
     .then((h) => {
       aiReady = h.hasKey === true;
+      sttReady = h.hasStt === true;
       document.querySelector(".h-sub").textContent = aiReady
         ? "Personal Beauty Concierge"
         : "Personal Beauty Guide · Catalog";
+      document.dispatchEvent(new CustomEvent("diaCapabilities", { detail: { aiReady, sttReady } }));
     })
     .catch(() => {
       document.querySelector(".h-sub").textContent = "Personal Beauty Guide · Offline";

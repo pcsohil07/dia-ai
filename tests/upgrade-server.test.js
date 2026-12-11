@@ -280,3 +280,66 @@ test("storePolicy endpoint and getStorePolicy chat tool expose only verified san
     await s.close();
   }
 });
+
+test("/transcribe validates audio format, exposes hasStt, and returns sanitized text", async () => {
+  const sNoStt = await start();
+  try {
+    const h0 = await (await fetch(sNoStt.url + "/health")).json();
+    assert.equal(h0.hasStt, false);
+    const r0 = await fetch(sNoStt.url + "/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": "audio/webm" },
+      body: Buffer.from("fake-webm"),
+    });
+    assert.equal(r0.status, 503);
+  } finally {
+    await sNoStt.close();
+  }
+
+  let seen = null;
+  const s = await start({
+    transcribe: async (x) => {
+      seen = x;
+      return { text: "  oily skin ke liye facewash under 200  " };
+    },
+  });
+  try {
+    const h1 = await (await fetch(s.url + "/health")).json();
+    assert.equal(h1.hasStt, true);
+
+    assert.equal(
+      (
+        await fetch(s.url + "/transcribe?lang=xx", {
+          method: "POST",
+          headers: { "Content-Type": "audio/webm" },
+          body: Buffer.from("abc"),
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await fetch(s.url + "/transcribe", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: "abc",
+        })
+      ).status,
+      400,
+    );
+
+    const ok = await fetch(s.url + "/transcribe?lang=hi", {
+      method: "POST",
+      headers: { "Content-Type": "audio/webm;codecs=opus" },
+      body: Buffer.from([1, 2, 3, 4]),
+    });
+    assert.equal(ok.status, 200);
+    const j = await ok.json();
+    assert.equal(j.text, "oily skin ke liye facewash under 200");
+    assert.equal(seen.ext, "webm");
+    assert.equal(seen.lang, "hi");
+    assert.equal(seen.buffer.length, 4);
+  } finally {
+    await s.close();
+  }
+});

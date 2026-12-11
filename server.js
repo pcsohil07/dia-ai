@@ -1,6 +1,6 @@
 // DIA 2.0 — same Express stack and compatible /chat contract.
 import fs from "node:fs";
-import OpenAI from "openai";
+import OpenAI, { toFile } from "openai";
 import { createApp } from "./lib/app.js";
 try {
   if (fs.existsSync(".env") && process.env.NODE_ENV !== "test") process.loadEnvFile?.();
@@ -9,6 +9,11 @@ const positive = (v, d) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Numbe
 const port = positive(process.env.PORT, 3000);
 const model = process.env.AI_MODEL || "llama-3.3-70b-versatile";
 const fallbackModel = (process.env.AI_MODEL_FALLBACK || "").trim();
+const sttModel =
+  (process.env.AI_STT_MODEL || "").trim() ||
+  ((process.env.AI_BASE_URL || "https://api.groq.com/openai/v1").includes("groq.com")
+    ? "whisper-large-v3-turbo"
+    : "whisper-1");
 const renderOrigin = (process.env.RENDER_EXTERNAL_URL || "").trim().replace(/\/+$/, "");
 const rawOrigins =
   process.env.ALLOWED_ORIGINS || `http://localhost:${port},http://127.0.0.1:${port}`;
@@ -91,6 +96,22 @@ const app = createApp({
             ),
           signal,
         )
+    : null,
+  transcribe: client
+    ? async ({ buffer, mimeType, ext, lang, signal }) => {
+        const file = await toFile(buffer, `voice.${ext}`, { type: mimeType });
+        const resp = await client.audio.transcriptions.create(
+          {
+            file,
+            model: sttModel,
+            ...(lang ? { language: lang } : {}),
+            prompt:
+              "Zuli Cosmetics beauty skincare makeup Hinglish Lakme Swiss Beauty Hilary Rhoda Niacinamide Salicylic Acid Sunscreen Lipstick",
+          },
+          { signal },
+        );
+        return resp?.text || "";
+      }
     : null,
   config: {
     allowedOrigins,
