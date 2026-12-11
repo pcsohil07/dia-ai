@@ -79,11 +79,12 @@
       localStorage.setItem(WISH_KEY, JSON.stringify([...wishlistIds].slice(0, 50)));
     } catch {}
     const wb = document.getElementById("wishlistButton");
-    if (wb) wb.textContent = `Saved items (${wishlistIds.size})`;
+    if (wb) wb.textContent = `Saved (${wishlistIds.size})`;
     document.querySelectorAll('[data-action="wishlist"]').forEach((b) => {
       const has = wishlistIds.has(String(b.dataset.id));
       b.setAttribute("aria-pressed", String(has));
-      b.textContent = has ? "♥ Saved" : "♡ Save";
+      b.setAttribute("aria-label", has ? "Remove from saved" : "Save item");
+      b.textContent = has ? "♥" : "♡";
     });
   }
   function saveSessionChat() {
@@ -229,7 +230,7 @@
       ? `<div class="size-pills">${highlights.map((h) => `<span class="size-pill">${escape(h)}</span>`).join("")}</div>`
       : "";
     const inWish = wishlistIds.has(String(p.id));
-    return `<div class="card" data-id="${id}"><div class="thumb c-trigger" data-action="inspect" data-id="${id}">${img ? `<img class="thumb-img" src="${escape(img)}" alt="" loading="lazy">` : escape(emojiFor(p))}</div><div class="c-body">${badge ? `<span class="card-badge">${escape(badge)}</span>` : ""}<div class="c-name c-trigger" data-action="inspect" data-id="${id}">${escape(p.name)}</div><div class="c-meta"><span class="price">₹${escape(p.price)}</span>${mrp ? `<span class="mrp">₹${escape(mrp)}</span>` : ""}${off >= 5 ? `<span class="off">${off}% off</span>` : ""}<span class="chip">${escape(p.subcategory)}</span></div>${highlightsHTML}${swatchesHTML}${sizesHTML}${p.matchReasons?.length ? `<div class="match-reason">${escape(p.matchReasons.slice(0, 2).join(" · "))}</div>` : ""}${p.purpose ? `<div class="match-reason">${escape(p.purpose)}</div>` : ""}<div class="card-note">Tap card for full details · confirm on store</div><div class="card-actions"><button type="button" data-action="view" data-id="${id}">View product</button>${window.DIA_CART_ADAPTER ? `<button type="button" data-action="cart" data-id="${id}">Choose & add</button>` : ""}<button type="button" data-action="wishlist" data-id="${id}" aria-pressed="${inWish}">${inWish ? "♥ Saved" : "♡ Save"}</button><button type="button" data-action="compare" data-id="${id}" aria-pressed="${compareIds.has(String(p.id))}">Compare</button><button type="button" data-action="look" data-id="${id}">Complete look</button><button type="button" data-action="alternatives" data-id="${id}">Lower-cost options</button></div></div></div>`;
+    return `<div class="card" data-id="${id}"><div class="thumb c-trigger" data-action="inspect" data-id="${id}">${img ? `<img class="thumb-img" src="${escape(img)}" alt="" loading="lazy">` : escape(emojiFor(p))}</div><div class="c-body">${badge ? `<span class="card-badge">${escape(badge)}</span>` : ""}<div class="c-name c-trigger" data-action="inspect" data-id="${id}">${escape(p.name)}</div><div class="c-meta"><span class="price">₹${escape(p.price)}</span>${mrp ? `<span class="mrp">₹${escape(mrp)}</span>` : ""}${off >= 5 ? `<span class="off">${off}% off</span>` : ""}<span class="chip">${escape(p.subcategory)}</span></div>${highlightsHTML}${swatchesHTML}${sizesHTML}${p.matchReasons?.length ? `<div class="match-reason">${escape(p.matchReasons.slice(0, 2).join(" · "))}</div>` : ""}${p.purpose ? `<div class="match-reason">${escape(p.purpose)}</div>` : ""}<div class="card-actions"><button type="button" class="primary-act" data-action="view" data-id="${id}">View product</button>${window.DIA_CART_ADAPTER ? `<button type="button" class="primary-act" data-action="cart" data-id="${id}">Choose & add</button>` : ""}<button type="button" data-action="compare" data-id="${id}" aria-pressed="${compareIds.has(String(p.id))}">Compare</button><button type="button" class="icon-act" data-action="wishlist" data-id="${id}" aria-label="${inWish ? "Remove from saved" : "Save item"}" aria-pressed="${inWish}">${inWish ? "♥" : "♡"}</button></div></div></div>`;
   }
   function appendFollowups(row, ps, extra = {}) {
     if (!row) return;
@@ -240,7 +241,7 @@
     const items = [];
     if (Array.isArray(ps) && ps.length >= 2) {
       items.push({
-        label: L("⚖️ Compare top 2", "⚖️ Top 2 compare karein"),
+        label: L("⚖️ Compare top 2", "⚖️ Top 2 compare"),
         fn: () => {
           compareIds = new Set([String(ps[0].id), String(ps[1].id)]);
           updateCompare();
@@ -250,12 +251,8 @@
     }
     if (Array.isArray(ps) && ps.length >= 1) {
       items.push({
-        label: L("💸 Show cheaper", "💸 Isse sasta dikhao"),
+        label: L("💸 Cheaper", "💸 Sasta"),
         fn: () => send("cheaper"),
-      });
-      items.push({
-        label: L("✨ How to apply?", "✨ Kaise use karein?"),
-        fn: () => send("how to use"),
       });
     } else if (extra.suggestedMinPrice && extra.categoryLabel) {
       items.push({
@@ -312,10 +309,11 @@
   }
   function appendFeedbackBar(row, ps) {
     if (!ps?.length || !row) return;
+    const target = row.querySelector(".followups") || row;
     const f = document.createElement("div");
-    f.className = "feedback";
+    f.className = "feedback inline-fb";
     f.innerHTML =
-      '<span>Was this helpful?</span><button type="button">Yes</button><button type="button">Not quite</button>';
+      '<button type="button" aria-label="Helpful">👍</button><button type="button" aria-label="Not helpful">👎</button>';
     f.querySelectorAll("button").forEach(
       (b, i) =>
         (b.onclick = () => {
@@ -323,15 +321,15 @@
           recordFeedback(ids, i === 0);
           track("recommendation_feedback", ids, i ? "not_helpful" : "helpful");
           if (i === 0) {
-            f.textContent = L("✓ Noted! I’ll prioritize similar picks.", "✓ Noted! Aise hi acche options dikhaungi.");
+            f.innerHTML = '<span class="fb-done">✓</span>';
           } else {
-            f.innerHTML = `<span>${L("Got it — refine?", "Samajh gayi — kya badlein?")}</span><button type="button" data-ref="cheaper">${L("Too pricey", "Mehenga hai")}</button><button type="button" data-ref="other">${L("Different category", "Kuch aur dikhao")}</button>`;
+            f.innerHTML = `<button type="button" data-ref="cheaper">${L("Too pricey", "Mehenga")}</button><button type="button" data-ref="other">${L("Other", "Aur kuch")}</button>`;
             f.querySelector('[data-ref="cheaper"]').onclick = () => send("cheaper");
             f.querySelector('[data-ref="other"]').onclick = () => send("find a product");
           }
         }),
     );
-    row.appendChild(f);
+    target.appendChild(f);
   }
   function showProducts(result, lastQueryText = "") {
     const ps = result.products || [];
@@ -354,11 +352,11 @@
       ps.map((p) => p.id),
     );
     const row = document.querySelector("#chat .row:last-child .bubble");
-    appendFeedbackBar(row, ps);
     appendFollowups(row, ps, {
       suggestedMinPrice: result.suggestedMinPrice,
       categoryLabel: parsed.category || SESSION.lastCategory,
     });
+    appendFeedbackBar(row, ps);
     maybeAppendConsent(row, lastQueryText);
     scrollDown();
   }
@@ -576,14 +574,14 @@
         })
         .join("");
       const copyPayload = escape(shareLines.join("\n"));
-      return `<div class="structured-card"><div class="structured-hd"><span>Curated Routine</span><span>Total ₹${escape(st.data.total)}</span></div><div class="routine-controls"><button type="button" class="r-tab active" data-action="routine-tab" data-mode="all">All</button><button type="button" class="r-tab" data-action="routine-tab" data-mode="AM">AM</button><button type="button" class="r-tab" data-action="routine-tab" data-mode="PM">PM</button><button type="button" class="r-tab" data-action="layer-tips">💡 Tips</button><button type="button" class="r-tab" data-action="copy-routine" data-copy="${copyPayload}">📋 Copy</button><button type="button" class="r-tab" data-action="wa-share" data-share="${copyPayload}">📲 Share</button></div>${stepsHtml}</div>`;
+      return `<div class="structured-card"><div class="structured-hd"><span>Curated Routine</span><span>Total ₹${escape(st.data.total)}</span></div><div class="routine-controls"><button type="button" class="r-tab active" data-action="routine-tab" data-mode="all">All</button><button type="button" class="r-tab" data-action="routine-tab" data-mode="AM">AM</button><button type="button" class="r-tab" data-action="routine-tab" data-mode="PM">PM</button><button type="button" class="r-tab" data-action="layer-tips">💡 Tips</button><button type="button" class="r-tab" data-action="copy-routine" data-copy="${copyPayload}" aria-label="Copy routine">📋</button><button type="button" class="r-tab" data-action="wa-share" data-share="${copyPayload}" aria-label="Share on WhatsApp">📲</button></div>${stepsHtml}</div>`;
     }
     if (st.type === "occasion" && Array.isArray(st.data.products) && st.data.products.length) {
       const lines = [`ZULI ${st.data.occasion || "Occasion Edit"} (Bundle ₹${st.data.total})`].concat(
         st.data.products.map((p, i) => `${i + 1}. ${p.name} - ₹${p.price}`),
       );
       const copyPayload = escape(lines.join("\n"));
-      return `<div class="structured-card"><div class="structured-hd"><span>${escape(st.data.occasion || "Occasion Edit")}</span><span>Bundle ₹${escape(st.data.total)}</span></div><div style="font-size:13px;margin-bottom:8px">${escape(st.data.reason || "")}</div><div class="routine-controls"><button type="button" class="r-tab" data-action="copy-routine" data-copy="${copyPayload}">📋 Copy</button><button type="button" class="r-tab" data-action="wa-share" data-share="${copyPayload}">📲 Share</button></div></div>`;
+      return `<div class="structured-card"><div class="structured-hd"><span>${escape(st.data.occasion || "Occasion Edit")}</span><span>Bundle ₹${escape(st.data.total)}</span></div><div style="font-size:13px;margin-bottom:8px">${escape(st.data.reason || "")}</div><div class="routine-controls"><button type="button" class="r-tab" data-action="copy-routine" data-copy="${copyPayload}" aria-label="Copy edit">📋 Copy</button><button type="button" class="r-tab" data-action="wa-share" data-share="${copyPayload}" aria-label="Share on WhatsApp">📲 Share</button></div></div>`;
     }
     if (st.type === "look" && st.data.baseProduct && Array.isArray(st.data.products)) {
       return `<div class="structured-card"><div class="structured-hd"><span>Complete the Look</span><span>Total ₹${escape(st.data.total)}</span></div><div style="font-size:13px">Base: <b>${escape(st.data.baseProduct.name)}</b> (₹${escape(st.data.baseProduct.price)})</div></div>`;
@@ -639,8 +637,25 @@
       mrp = typeof p.mrp === "number" && p.mrp > p.price ? p.mrp : null;
     const d = dialog(
       p.name,
-      `<p><b>₹${escape(p.price)}</b>${mrp ? ` <s class="mrp">₹${escape(mrp)}</s>` : ""} · ${escape(p.subcategory)}</p>${p.desc ? `<p>${escape(p.desc)}</p>` : ""}${shades.length ? `<div class="muted">Available shades (${shades.length})</div><div class="sheet-shades">${shades.slice(0, 16).map((s) => `<span class="sheet-shade"><i style="background:${escape(/^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : "#d4a58a")}"></i>${escape(s.name || "")}</span>`).join("")}</div>` : ""}${sizes.length ? `<p class="muted">Sizes: ${escape(sizes.map((s) => (typeof s === "string" ? s : s.size || s.name || "")).join(", "))}</p>` : ""}<p class="muted">Catalog snapshot; confirm final stock, ingredients &amp; price on store.</p><footer><button type="button" class="primary" id="sheetView">View on Zuli</button>${window.DIA_CART_ADAPTER ? '<button type="button" id="sheetCart">Choose &amp; add</button>' : ""}<button type="button" id="sheetSave">${wishlistIds.has(String(p.id)) ? "♥ Saved" : "♡ Save"}</button><button type="button" id="sheetLook">Complete look</button><button type="button" id="sheetCompare">${compareIds.has(String(p.id)) ? "Remove compare" : "Add to compare"}</button></footer>`,
+      `<p><b>₹${escape(p.price)}</b>${mrp ? ` <s class="mrp">₹${escape(mrp)}</s>` : ""} · ${escape(p.subcategory)}</p>${p.desc ? `<p>${escape(p.desc)}</p>` : ""}${shades.length ? `<div class="muted">Available shades (${shades.length})</div><div class="sheet-shades">${shades.slice(0, 16).map((s) => `<span class="sheet-shade"><i style="background:${escape(/^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : "#d4a58a")}"></i>${escape(s.name || "")}</span>`).join("")}</div>` : ""}${sizes.length ? `<p class="muted">Sizes: ${escape(sizes.map((s) => (typeof s === "string" ? s : s.size || s.name || "")).join(", "))}</p>` : ""}<p class="muted">Catalog snapshot; confirm final stock, ingredients &amp; price on store.</p><footer><button type="button" class="primary" id="sheetView">View on Zuli</button>${window.DIA_CART_ADAPTER ? '<button type="button" id="sheetCart">Choose &amp; add</button>' : ""}<button type="button" id="sheetSave">${wishlistIds.has(String(p.id)) ? "♥ Saved" : "♡ Save"}</button><button type="button" id="sheetLook">Complete look</button><button type="button" id="sheetAlt">Cheaper options</button><button type="button" id="sheetCompare">${compareIds.has(String(p.id)) ? "Remove compare" : "Add to compare"}</button></footer>`,
     );
+    d.querySelector("#sheetAlt").onclick = () => {
+      d.close();
+      const altRes = engine.searchDetailed({
+        query: "cheapest " + p.subcategory,
+        category: p.subcategory,
+        maxPrice: Math.max(0, p.price - 0.01),
+        profile,
+        limit: 3,
+      });
+      if (!altRes.products.length) {
+        addDia(
+          `<b>${escape(p.name)}</b> (₹${escape(p.price)}) is already the most affordable ${escape(p.subcategory)} in Zuli’s catalog.`,
+        );
+      } else {
+        showProducts(altRes);
+      }
+    };
     d.querySelector("#sheetSave").onclick = () => {
       const id = String(p.id);
       if (wishlistIds.has(id)) wishlistIds.delete(id);
@@ -1155,8 +1170,8 @@
           ps.forEach((p) => wrap.appendChild(el(cardHTML(p))));
           bubble.appendChild(wrap);
         }
-        appendFeedbackBar(bubble, ps);
         appendFollowups(bubble, ps);
+        appendFeedbackBar(bubble, ps);
         maybeAppendConsent(bubble, text);
         sessionLog.push({ who: "dia", html, productIds: ps.map((p) => p.id) });
         saveSessionChat();
@@ -1169,8 +1184,8 @@
       } else {
         addDia(html, ps);
         const bubble = document.querySelector("#chat .row:last-child .bubble");
-        appendFeedbackBar(bubble, ps);
         appendFollowups(bubble, ps);
+        appendFeedbackBar(bubble, ps);
         maybeAppendConsent(bubble, text);
       }
       if (ps.length)
@@ -1462,6 +1477,11 @@
   document.addEventListener("diaVoiceState", (e) => {
     const mic = document.getElementById("mic");
     if (mic) mic.disabled = !!e.detail?.live;
+    const stopBtn = document.getElementById("stopSpeakBtn");
+    const endBtn = document.getElementById("endVoiceBtn");
+    const activeVoice = !!e.detail?.live || e.detail?.state === "speak";
+    if (stopBtn) stopBtn.hidden = !activeVoice;
+    if (endBtn) endBtn.hidden = !e.detail?.live;
   });
   function collectTools() {
     for (const id of ["callBtn", "mic", "shadeBtn"]) {
@@ -1480,8 +1500,22 @@
     tools.append(b);
     return b;
   }
+  if ("speechSynthesis" in window) {
+    const speakLabel = () => (window.diaAutoSpeak?.() ? "🔊 Voice: On" : "🔇 Voice: Off");
+    const sb = button(speakLabel(), () => {
+      const next = !(window.diaAutoSpeak?.() === true);
+      window.diaAutoSpeak?.(next);
+      sb.textContent = speakLabel();
+      sb.setAttribute("aria-pressed", String(next));
+      notice(next ? "Dia will read replies aloud." : "Voice replies muted.");
+    }, "speakToggleBtn");
+    sb.setAttribute("aria-pressed", String(window.diaAutoSpeak?.() === true));
+  }
+  // The old camera skin-scoring feature was removed. Voice photo intent opens honest shade exploration.
+  const cam = button("🎨 Shade match", () => window.diaShadeStart?.(), "camBtn");
+  cam.setAttribute("aria-label", "Optional approximate shade exploration, not skin analysis");
   button("Beauty profile", openProfile, "profileButton");
-  button(`Saved items (${wishlistIds.size})`, openWishlist, "wishlistButton");
+  button(`Saved (${wishlistIds.size})`, openWishlist, "wishlistButton");
   button("30s Skin Quiz", startBeautyQuiz, "quizButton");
   button("Build a routine", routineDialog);
   button("Compare selected (0)", showComparison, "compareSelected");
@@ -1493,30 +1527,21 @@
     );
     notice("Conversation reset.");
   }, "clearChatBtn");
-  button("Stop speaking", () => window.diaVoiceStop?.());
-  button("End voice", () => window.diaVoiceEnd?.());
-  if ("speechSynthesis" in window) {
-    const speakLabel = () => (window.diaAutoSpeak?.() ? "🔊 Auto-speak: On" : "🔇 Auto-speak: Off");
-    const sb = button(speakLabel(), () => {
-      const next = !(window.diaAutoSpeak?.() === true);
-      window.diaAutoSpeak?.(next);
-      sb.textContent = speakLabel();
-      sb.setAttribute("aria-pressed", String(next));
-      notice(next ? "Dia will read replies aloud." : "Auto-speak muted.");
-    }, "speakToggleBtn");
-    sb.setAttribute("aria-pressed", String(window.diaAutoSpeak?.() === true));
-  }
+  const stopBtn = button("Stop speaking", () => window.diaVoiceStop?.(), "stopSpeakBtn");
+  stopBtn.hidden = true;
+  const endBtn = button("End voice", () => window.diaVoiceEnd?.(), "endVoiceBtn");
+  endBtn.hidden = true;
   const privacy = document.createElement("p");
   privacy.className = "tool-note";
   privacy.textContent =
-    "Optional voice uses your browser’s speech services; support and data handling vary. Photos for shade exploration stay on this device.";
+    "Voice uses browser/server speech services; photos for shade matching stay on this device.";
   tools.append(privacy);
   toggle.onclick = (e) => {
     const open = tools.hidden;
     tools.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
     toggle.textContent = open ? "×" : "+";
-    if (open && e.detail === 0) tools.querySelector('button:not([style*="none"])')?.focus();
+    if (open && e.detail === 0) tools.querySelector('button:not([hidden]):not([style*="none"])')?.focus();
   };
   tools.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -1526,10 +1551,6 @@
       toggle.focus();
     }
   });
-  // The old camera skin-scoring feature was removed. Voice photo intent opens honest shade exploration.
-  const cam = button("Approximate shade / photo", () => window.diaShadeStart?.(), "camBtn");
-  cam.setAttribute("aria-label", "Optional approximate shade exploration, not skin analysis");
-  tools.insertBefore(cam, privacy);
   fetch("/health", { cache: "no-store" })
     .then((r) => r.json())
     .then((h) => {
